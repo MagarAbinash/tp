@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -31,8 +32,10 @@ func (s *FiberServer) RegisterFiberRoutes() {
 }
 
 func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
+	env := os.Getenv("APP_ENV")
 	resp := fiber.Map{
-		"message": "Hello World",
+		"message": "Hello, From Pricing!!!",
+		"env":     env,
 	}
 
 	return c.JSON(resp)

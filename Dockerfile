@@ -1,4 +1,6 @@
-FROM golang:1.23-alpine AS build
+FROM golang:1.25
+
+RUN go install github.com/air-verse/air@v1.63.0
 
 WORKDIR /app
 
@@ -7,12 +9,4 @@ RUN go mod download
 
 COPY . .
 
-RUN go build -o main cmd/api/main.go
-
-FROM alpine:3.20.1 AS prod
-WORKDIR /app
-COPY --from=build /app/main /app/main
-EXPOSE ${PORT}
-CMD ["./main"]
-
-
+CMD ["air"]
