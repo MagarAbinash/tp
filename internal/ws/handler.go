@@ -8,17 +8,17 @@ import (
 	"github.com/google/uuid"
 )
 
-var (
-	SubscribeToSymbol     func(symbol string)
-	SymbolUnsubscribeFunc func(string)
-)
+type SubscriptionHandlers struct {
+	SubscribeFunc   func(symbol string)
+	UnsubscribeFunc func(symbol string)
+}
 
-func ServeWS(hub *Hub) func(*websocket.Conn) {
+func ServeWS(hub *Hub, handlers *SubscriptionHandlers) func(*websocket.Conn) {
 	return func(conn *websocket.Conn) {
 		client := &Client{
 			ID:            uuid.New().String(),
 			Conn:          conn,
-			Send:          make(chan []byte, 256),
+			Send:          make(chan []byte, ClientSendBufferSize),
 			Subscriptions: make(map[string]bool),
 		}
 
@@ -27,17 +27,17 @@ func ServeWS(hub *Hub) func(*websocket.Conn) {
 		case <-hub.Done:
 			err := conn.Close()
 			if err != nil {
-				return
+				log.Printf("Error closing connection: %v", err)
 			}
 			return
 		}
 
 		go client.writePump()
-		client.readPump(hub)
+		client.readPump(hub, handlers)
 	}
 }
 
-func (c *Client) readPump(hub *Hub) {
+func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 	defer func() {
 		select {
 		case hub.Unregister <- c:
@@ -64,16 +64,16 @@ func (c *Client) readPump(hub *Hub) {
 			if incoming.RoomID != "" {
 				c.Subscribe(incoming.RoomID)
 				log.Printf("Client %s subscribed to %s", c.ID, incoming.RoomID)
-				if SubscribeToSymbol != nil {
-					go SubscribeToSymbol(incoming.RoomID)
+				if handlers != nil && handlers.SubscribeFunc != nil {
+					go handlers.SubscribeFunc(incoming.RoomID)
 				}
 			}
 		case "unsubscribe":
 			if incoming.RoomID != "" {
 				c.Unsubscribe(incoming.RoomID)
 				log.Printf("Client %s unsubscribed from %s", c.ID, incoming.RoomID)
-				if SymbolUnsubscribeFunc != nil {
-					SymbolUnsubscribeFunc(incoming.RoomID)
+				if handlers != nil && handlers.UnsubscribeFunc != nil {
+					handlers.UnsubscribeFunc(incoming.RoomID)
 				}
 			}
 		case "message":

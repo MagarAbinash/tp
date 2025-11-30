@@ -16,8 +16,15 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 )
 
+const (
+	DefaultPort     = 8080
+	ShutdownTimeout = 5 * time.Second
+	FixStartTimeout = 10 * time.Second
+)
+
 var (
 	fixApp *fix.PricingApplication
+	hub    *ws.Hub
 )
 
 func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
@@ -30,12 +37,19 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 
 	log.Println("shutting down gracefully, press Ctrl+C again to force")
 
-	if fixApp != nil {
+	// Shutdown Hub first to stop accepting new messages
+	if hub != nil {
+		hub.Shutdown()
+	}
+
+	// Stop FIX session
+	if fixApp != nil && fixApp.Initiator != nil {
 		fixApp.Initiator.Stop()
 	}
+
 	// The context is used to inform the server it has 5 seconds to finish
 	// the request it is currently handling
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), ShutdownTimeout)
 	defer cancel()
 	if err := fiberServer.ShutdownWithContext(ctx); err != nil {
 		log.Printf("Server forced to shutdown with error: %v", err)
@@ -48,34 +62,63 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 }
 
 func main() {
+	// Parse PORT with proper error handling
+	portStr := os.Getenv("PORT")
+	if portStr == "" {
+		portStr = fmt.Sprintf("%d", DefaultPort)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		log.Fatalf("Invalid PORT value '%s': %v", portStr, err)
+	}
+
+	// Initialize components
 	fixApp = fix.NewFixApp()
-
 	fiberServer := server.New()
+	hub = ws.NewHub()
 
-	hub := ws.NewHub()
+	// Start Hub
 	go hub.Run()
 
-	fiberServer.RegisterFiberRoutes(hub)
+	// Create subscription handlers
+	handlers := &ws.SubscriptionHandlers{
+		SubscribeFunc:   fixApp.SubscribeToMarketData,
+		UnsubscribeFunc: fixApp.UnsubscribeFromMarketData,
+	}
 
+	// Register routes with handlers
+	fiberServer.RegisterFiberRoutes(hub, handlers)
+
+	// Set WSHub in fixApp
 	fixApp.WSHub = hub
 
+	// Start FIX session
+	fixStarted := make(chan error, 1)
 	go func() {
 		err := fixApp.StartFIX()
+		fixStarted <- err
+	}()
+
+	// Wait for FIX to start or timeout
+	select {
+	case err := <-fixStarted:
 		if err != nil {
 			log.Fatalf("Failed to start FIX session: %v", err)
 		}
-		ws.SubscribeToSymbol = fixApp.SubscribeToMarketData
-		ws.SymbolUnsubscribeFunc = fixApp.UnsubscribeFromMarketData
-	}()
+		log.Println("FIX session started successfully")
+	case <-time.After(FixStartTimeout):
+		log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
+	}
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)
 
+	// Start HTTP server
 	go func() {
-		port, _ := strconv.Atoi(os.Getenv("PORT"))
+		log.Printf("Starting server on port %d", port)
 		err := fiberServer.Listen(fmt.Sprintf(":%d", port))
 		if err != nil {
-			panic(fmt.Sprintf("http server error: %s", err))
+			log.Fatalf("HTTP server error: %s", err)
 		}
 	}()
 

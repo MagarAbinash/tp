@@ -7,6 +7,10 @@ import (
 	"github.com/gofiber/contrib/websocket"
 )
 
+const (
+	ClientSendBufferSize = 256
+)
+
 type WSMessage struct {
 	Event   string `json:"event"`
 	RoomID  string `json:"room_id,omitempty"`
@@ -75,7 +79,7 @@ func NewHub() *Hub {
 		Register:   make(chan *Client),
 		Unregister: make(chan *Client),
 		Broadcast:  make(chan Message),
-		Done:       make(chan struct{}),
+		Done:       make(chan struct{}, 1),
 	}
 }
 
@@ -83,33 +87,72 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case <-h.Done:
+			log.Println("Hub shutting down")
+			h.closeAllClients()
 			return
 
 		case client := <-h.Register:
+			h.clientMu.Lock()
 			h.Clients[client.ID] = client
+			h.clientMu.Unlock()
 			// Optionally auto-subscribe to a default room:
 			client.Subscribe("default")
 			log.Printf("Client %s registered", client.ID)
 
 		case client := <-h.Unregister:
+			h.clientMu.Lock()
 			if _, ok := h.Clients[client.ID]; ok {
 				close(client.Send)
 				delete(h.Clients, client.ID)
 				log.Printf("Client %s unregistered", client.ID)
 			}
+			h.clientMu.Unlock()
 
 		case message := <-h.Broadcast:
+			h.clientMu.RLock()
+			clients := make([]*Client, 0, len(h.Clients))
 			for _, client := range h.Clients {
+				clients = append(clients, client)
+			}
+			h.clientMu.RUnlock()
+
+			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
 					select {
 					case client.Send <- message.Data:
 					default:
 						// Client send buffer full or closed
-						close(client.Send)
-						delete(h.Clients, client.ID)
+						h.clientMu.Lock()
+						if _, ok := h.Clients[client.ID]; ok {
+							close(client.Send)
+							delete(h.Clients, client.ID)
+							log.Printf("Client %s removed due to full buffer", client.ID)
+						}
+						h.clientMu.Unlock()
 					}
 				}
 			}
 		}
 	}
+}
+
+func (h *Hub) Shutdown() {
+	select {
+	case h.Done <- struct{}{}:
+	default:
+	}
+}
+
+func (h *Hub) closeAllClients() {
+	h.clientMu.Lock()
+	defer h.clientMu.Unlock()
+
+	for _, client := range h.Clients {
+		close(client.Send)
+		if err := client.Conn.Close(); err != nil {
+			log.Printf("Error closing client %s connection: %v", client.ID, err)
+		}
+	}
+	h.Clients = make(map[string]*Client)
+	log.Println("All clients closed")
 }

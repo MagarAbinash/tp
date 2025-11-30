@@ -3,7 +3,6 @@ package fix
 import (
 	"centroid-pricing/internal/ws"
 	"encoding/json"
-	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -13,6 +12,11 @@ import (
 	"github.com/quickfixgo/fix44/marketdatarequest"
 	"github.com/quickfixgo/quickfix"
 	"github.com/quickfixgo/tag"
+)
+
+const (
+	DebounceDelay = 1 * time.Second
+	MarketDepth   = 1
 )
 
 var (
@@ -26,7 +30,7 @@ var (
 func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	var symbolField field.SymbolField
 	if err := msg.Body.Get(&symbolField); err != nil {
-		log.Println("missing symbol tag:", err)
+		log.Printf("[MarketData] Missing symbol tag: %v", err)
 		return
 	}
 	symbol := symbolField.String()
@@ -41,7 +45,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	)
 
 	if err := msg.Body.GetGroup(group); err != nil {
-		log.Printf("❌ failed to get MDEntries group: %v\nRaw message: %s", err, msg.String())
+		log.Printf("[MarketData] Failed to get MDEntries group: %v\nRaw message: %s", err, msg.String())
 		return
 	}
 
@@ -54,19 +58,19 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		var entryTime field.MDEntryTimeField
 
 		if err := entry.Get(&entryType); err != nil {
-			log.Println("missing MDEntryType:", err)
+			log.Printf("[MarketData] Missing MDEntryType: %v", err)
 			continue
 		}
 		if err := entry.Get(&px); err != nil {
-			log.Println("missing MDEntryPx:", err)
+			log.Printf("[MarketData] Missing MDEntryPx: %v", err)
 			continue
 		}
 		if err := entry.Get(&size); err != nil {
-			log.Println("missing MDEntrySize:", err)
+			log.Printf("[MarketData] Missing MDEntrySize: %v", err)
 			continue
 		}
 		if err := entry.Get(&entryTime); err != nil {
-			log.Println("missing MDEntryTime:", err)
+			log.Printf("[MarketData] Missing MDEntryTime: %v", err)
 			continue
 		}
 
@@ -88,43 +92,47 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 
 		data, err := json.Marshal(tick)
 		if err != nil {
-			log.Printf("❌ JSON marshal error: %v", err)
+			log.Printf("[MarketData] JSON marshal error: %v", err)
 			continue
 		}
 
-		fmt.Println(string(data))
+		log.Printf("[MarketData] Broadcasting: %s", string(data))
 
-		a.WSHub.Broadcast <- ws.Message{
-			RoomID: symbol,
-			Data:   data,
+		if a.WSHub != nil {
+			select {
+			case a.WSHub.Broadcast <- ws.Message{
+				RoomID: symbol,
+				Data:   data,
+			}:
+			case <-a.WSHub.Done:
+				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+				return
+			default:
+				log.Printf("[MarketData] Warning: Broadcast channel full, dropping message for %s", symbol)
+			}
 		}
 	}
 }
 
 // SubscribeToMarketData ensures only one request per symbol is sent
 func (a *PricingApplication) SubscribeToMarketData(symbol string) {
-	subMu.Lock()
-	if subscribedSymbols[symbol] {
-		subMu.Unlock()
-		log.Printf("Already subscribed to %s", symbol)
-		return
-	}
-	subMu.Unlock()
-
-	debounce(symbol, time.Second, func() {
+	debounce(symbol, DebounceDelay, func() {
 		subMu.Lock()
 		defer subMu.Unlock()
 
 		if subscribedSymbols[symbol] {
+			log.Printf("[Subscribe] Already subscribed to %s", symbol)
 			return
 		}
 		subscribedSymbols[symbol] = true
+		a.sendMarketDataRequest(symbol)
+		log.Printf("[Subscribe] Subscribed to market data for %s", symbol)
 	})
 }
 
 func (a *PricingApplication) UnsubscribeFromMarketData(symbol string) {
 	if a.WSHub != nil && a.WSHub.HasSubscribers(symbol) {
-		log.Printf("⚠️ Still subscribers for %s, not unsubscribing", symbol)
+		log.Printf("[Unsubscribe] Still subscribers for %s, not unsubscribing", symbol)
 		return
 	}
 
@@ -132,22 +140,32 @@ func (a *PricingApplication) UnsubscribeFromMarketData(symbol string) {
 	defer subMu.Unlock()
 
 	if !subscribedSymbols[symbol] {
+		log.Printf("[Unsubscribe] Not subscribed to %s", symbol)
 		return
 	}
 
 	delete(subscribedSymbols, symbol)
 	a.sendMarketDataUnsubscribe(symbol)
-	log.Printf("✅ Unsubscribed from %s", symbol)
+	log.Printf("[Unsubscribe] Unsubscribed from %s", symbol)
 }
 
 // sendMarketDataRequest constructs and sends a FIX MarketDataRequest
 func (a *PricingApplication) sendMarketDataRequest(symbol string) {
+	a.mu.RLock()
+	if !a.loggedOn {
+		a.mu.RUnlock()
+		log.Printf("[MarketData] Cannot subscribe to %s: not logged on", symbol)
+		return
+	}
+	sessionID := a.sessionID
+	a.mu.RUnlock()
+
 	mdReqID := "SUB-" + symbol + "-" + time.Now().Format("150405")
 
 	msg := marketdatarequest.New(
 		field.NewMDReqID(mdReqID),
 		field.NewSubscriptionRequestType(enum.SubscriptionRequestType_SNAPSHOT_PLUS_UPDATES),
-		field.NewMarketDepth(1),
+		field.NewMarketDepth(MarketDepth),
 	)
 
 	entryTypeGroup := marketdatarequest.NewNoMDEntryTypesRepeatingGroup()
@@ -162,18 +180,33 @@ func (a *PricingApplication) sendMarketDataRequest(symbol string) {
 	sym.Set(field.NewSymbol(symbol))
 	msg.SetGroup(symbolGroup)
 
-	if err := quickfix.SendToTarget(msg, a.sessionID); err != nil {
-		log.Printf("Error sending market data request for %s: %v", symbol, err)
+	if err := quickfix.SendToTarget(msg, sessionID); err != nil {
+		log.Printf("[MarketData] Error sending subscription request for %s: %v", symbol, err)
+		// Remove from subscribed list if send fails
+		subMu.Lock()
+		delete(subscribedSymbols, symbol)
+		subMu.Unlock()
+	} else {
+		log.Printf("[MarketData] Subscription request sent for %s", symbol)
 	}
 }
 
 func (a *PricingApplication) sendMarketDataUnsubscribe(symbol string) {
+	a.mu.RLock()
+	if !a.loggedOn {
+		a.mu.RUnlock()
+		log.Printf("[MarketData] Cannot unsubscribe from %s: not logged on", symbol)
+		return
+	}
+	sessionID := a.sessionID
+	a.mu.RUnlock()
+
 	mdReqID := "UNSUB-" + symbol + "-" + time.Now().Format("150405")
 
 	msg := marketdatarequest.New(
 		field.NewMDReqID(mdReqID),
 		field.NewSubscriptionRequestType(enum.SubscriptionRequestType_DISABLE_PREVIOUS_SNAPSHOT_PLUS_UPDATE_REQUEST),
-		field.NewMarketDepth(1),
+		field.NewMarketDepth(MarketDepth),
 	)
 
 	symbolGroup := marketdatarequest.NewNoRelatedSymRepeatingGroup()
@@ -181,8 +214,10 @@ func (a *PricingApplication) sendMarketDataUnsubscribe(symbol string) {
 	sym.Set(field.NewSymbol(symbol))
 	msg.SetGroup(symbolGroup)
 
-	if err := quickfix.SendToTarget(msg, a.sessionID); err != nil {
-		log.Printf("Error sending unsubscribe for %s: %v", symbol, err)
+	if err := quickfix.SendToTarget(msg, sessionID); err != nil {
+		log.Printf("[MarketData] Error sending unsubscribe request for %s: %v", symbol, err)
+	} else {
+		log.Printf("[MarketData] Unsubscribe request sent for %s", symbol)
 	}
 }
 

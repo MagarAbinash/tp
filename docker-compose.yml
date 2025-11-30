@@ -19,6 +19,7 @@ services:
         condition: service_healthy
     volumes:
       - ./cmd:/app/cmd
+      - ./tmp:/app/tmp
       - ./internal:/app/internal
       - ./go.mod:/app/go.mod
       - ./go.sum:/app/go.sum
