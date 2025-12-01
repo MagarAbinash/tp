@@ -37,6 +37,8 @@ func (a *PricingApplication) OnLogon(sessionID quickfix.SessionID) {
 
 	a.loggedOn = true
 	a.sessionID = sessionID
+
+	//a.SubscribeToMarketData("XAUUSD")
 }
 
 func (a *PricingApplication) OnLogout(sessionID quickfix.SessionID) {
@@ -99,7 +101,7 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 		return quickfix.NewMessageRejectError("Unable to get message type", 0, nil)
 	}
 
-	log.Printf("[FIX][%s] Received MsgType: %s", sessionID.String(), msgType)
+	//log.Printf("[FIX][%s] Received MsgType: %s", sessionID.String(), msgType)
 
 	switch msgType {
 	case "W": // MarketDataSnapshotFullRefresh

@@ -35,13 +35,13 @@ func (a *PricingApplication) StartFIX() error {
 		}
 	}(cfg)
 
-	log.Println("DEBUG: Dumping FIX config file content:")
-	{
-		content, _ := os.ReadFile(path)
-		log.Println("--------------------------------------------------")
-		log.Println(string(content))
-		log.Println("--------------------------------------------------")
-	}
+	//log.Println("DEBUG: Dumping FIX config file content:")
+	//{
+	//	content, _ := os.ReadFile(path)
+	//	log.Println("--------------------------------------------------")
+	//	log.Println(string(content))
+	//	log.Println("--------------------------------------------------")
+	//}
 
 	settings, err := quickfix.ParseSettings(cfg)
 	if err != nil {

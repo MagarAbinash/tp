@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	ClientSendBufferSize = 256
+	ClientSendBufferSize = 10000
 )
 
 type WSMessage struct {

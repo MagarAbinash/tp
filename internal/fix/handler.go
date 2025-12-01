@@ -96,19 +96,30 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 			continue
 		}
 
-		log.Printf("[MarketData] Broadcasting: %s", string(data))
-
 		if a.WSHub != nil {
 			select {
 			case a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,
 				Data:   data,
 			}:
+				// sent OK
 			case <-a.WSHub.Done:
 				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
 				return
 			default:
-				log.Printf("[MarketData] Warning: Broadcast channel full, dropping message for %s", symbol)
+				// Channel full → drop oldest item
+				select {
+				case <-a.WSHub.Broadcast:
+					// dropped oldest message
+				default:
+					// If somehow empty, continue silently
+				}
+
+				// Now insert newest message (always accepted)
+				a.WSHub.Broadcast <- ws.Message{
+					RoomID: symbol,
+					Data:   data,
+				}
 			}
 		}
 	}

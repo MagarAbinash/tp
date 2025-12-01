@@ -1,7 +1,6 @@
 package server
 
 import (
-	"centroid-pricing/internal/server/middleware"
 	"centroid-pricing/internal/ws"
 	"os"
 
@@ -25,8 +24,8 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 
 	s.App.Get("/health", s.healthHandler)
 
-	protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
-	protectedWS.Get("/websocket", websocket.New(ws.ServeWS(hub, handlers)))
+	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
+	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
 
 }
 
