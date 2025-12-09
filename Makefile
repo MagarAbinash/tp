@@ -7,7 +7,7 @@ build:
 	@echo "Building..."
 	
 	
-	@go build -o main cmd/api/main.go
+	@go build -gcflags='all=-N -l' -o main cmd/api/main.go
 
 # Run the application
 run:

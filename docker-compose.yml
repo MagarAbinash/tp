@@ -6,11 +6,12 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT}:${PORT}"
+      - "2345:2345"
     environment:
       APP_ENV: ${APP_ENV}
       PORT: ${PORT}
       DB_HOST: ${DB_HOST}
-      DB_PORT: ${PORT}
+      DB_PORT: ${DB_PORT}
       DB_DATABASE: ${DB_DATABASE}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -26,6 +27,11 @@ services:
       - ./.air.toml:/app/.air.toml
     networks:
       - pricing
+    # Add security capabilities for debugging
+    security_opt:
+      - "apparmor=unconfined"
+    cap_add:
+      - SYS_PTRACE
 
   price_bp:
     image: mysql:latest
