@@ -40,6 +40,6 @@ func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 }
 
 func (s *FiberServer) healthHandler(c *fiber.Ctx) error {
-	res := s.db.Health()
+	res := s.price_db.Health()
 	return c.JSON(res)
 }
