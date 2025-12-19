@@ -7,16 +7,9 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT}:${PORT}"
-    environment:
-      APP_ENV: ${APP_ENV}
-      PORT: ${PORT}
+    env_file:
+      - .env
 
-      # External MySQL (cloud / managed / dedicated server)
-      DB_HOST: ${DB_HOST}
-      DB_PORT: ${DB_PORT}
-      DB_DATABASE: ${DB_DATABASE}
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
 
     volumes:
       - ./internal:/app/internal

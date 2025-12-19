@@ -29,11 +29,11 @@ type service struct {
 }
 
 var (
-	dbname     = os.Getenv("BLUEPRINT_DB_DATABASE")
-	password   = os.Getenv("BLUEPRINT_DB_PASSWORD")
-	username   = os.Getenv("BLUEPRINT_DB_USERNAME")
-	port       = os.Getenv("BLUEPRINT_DB_PORT")
-	host       = os.Getenv("BLUEPRINT_DB_HOST")
+	dbname     = os.Getenv("PRICING_DB_DATABASE")
+	password   = os.Getenv("PRICING_DB_PASSWORD")
+	username   = os.Getenv("PRICING_DB_USERNAME")
+	port       = os.Getenv("PRICING_DB_PORT")
+	host       = os.Getenv("PRICING_DB_HOST")
 	dbInstance *service
 )
 
