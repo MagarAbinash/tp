@@ -1,0 +1,53 @@
+services:
+  pricing_db:
+    image: mysql:latest
+    restart: unless-stopped
+    command: [ "mysqld", "--port=${PRICING_DB_PORT}" ]
+    environment:
+      MYSQL_DATABASE: ${PRICING_DB_DATABASE}
+      MYSQL_USER: ${PRICING_DB_USERNAME}
+      MYSQL_PASSWORD: ${PRICING_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${PRICING_DB_ROOT_PASSWORD}
+    ports:
+      - "${PRICING_DB_PORT}:${PRICING_DB_PORT}"
+    volumes:
+      - price_mysql_volume_bp:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "--ssl-mode=DISABLED", "ping", "-P", "${PRICING_DB_PORT}", "-h", "localhost", "-u", "${PRICING_DB_USERNAME}", "--password=${PRICING_DB_PASSWORD}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - centroid
+
+  trading_db:
+    image: mysql:latest
+    restart: unless-stopped
+    command: [ "mysqld", "--port=${TRADING_DB_PORT}" ]
+    environment:
+      MYSQL_DATABASE: ${TRADING_DB_DATABASE}
+      MYSQL_USER: ${TRADING_DB_USERNAME}
+      MYSQL_PASSWORD: ${TRADING_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${TRADING_DB_ROOT_PASSWORD}
+    ports:
+      - "${TRADING_DB_PORT}:${TRADING_DB_PORT}"
+    volumes:
+      - trade_mysql_volume_bp:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "--ssl-mode=DISABLED", "ping", "-P", "${TRADING_DB_PORT}", "-h", "localhost", "-u", "${TRADING_DB_USERNAME}", "--password=${TRADING_DB_PASSWORD}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - centroid
+
+volumes:
+  price_mysql_volume_bp:
+  trade_mysql_volume_bp:
+
+
+networks:
+  centroid:
+    name: centroid_network

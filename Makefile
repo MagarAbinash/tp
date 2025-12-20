@@ -52,14 +52,20 @@ migrationPath := "internal/database/migrations"
 # === LOCAL variable (UNCHANGED) ===
 dsn := "danphe_price:Danphe_Pr!c3@tcp(localhost:3306)/pricing_db?parseTime=true"
 LOCAL_COMPOSE := docker-compose.yml
-LOCAL_NAME := pricing
+DB_COMPOSE := docker-compose.db.yml
+LOCAL_SERVER_NAME := pricing
+LOCAL_DB_NAME := centroid
 LOCAL_ENV_FILE = .env
 
 # =====================
 # == Docker Commands
 # =====================
 define compose_cmd
-docker compose --env-file $(LOCAL_ENV_FILE) -p $(LOCAL_NAME) -f $(LOCAL_COMPOSE)
+docker compose --env-file $(LOCAL_ENV_FILE) -p $(LOCAL_SERVER_NAME) -f $(LOCAL_COMPOSE)
+endef
+
+define compose_db_cmd
+docker compose --env-file $(LOCAL_ENV_FILE) -p $(LOCAL_DB_NAME) -f $(DB_COMPOSE)
 endef
 
 # === Helper: Remove unused images (data-safe) ===
@@ -71,6 +77,10 @@ docker-build:
 	@echo "🔨 Building Docker image for local..."
 	$(compose_cmd) build --no-cache
 
+docker-up-db:
+	@echo "🚀 Starting database containers..."
+	$(compose_db_cmd) up -d
+
 docker-up:
 	@echo "🚀 Starting local containers..."
 	$(compose_cmd) up -d
@@ -79,17 +89,30 @@ docker-down:
 	@echo "🛑 Stopping local containers (data safe)..."
 	$(compose_cmd) down --remove-orphans
 
+docker-db-down:
+	@echo "🛑 Stopping database containers (data safe)..."
+	$(compose_db_cmd) down --remove-orphans
+
 docker-reset:
 	@echo "🧹 Cleaning containers & volumes..."
 	$(compose_cmd) down -v --remove-orphans
+	$(compose_db_cmd) down -v --remove-orphans
 
 docker-stop:
 	@echo "🧊 Stopping local containers..."
 	$(compose_cmd) stop
+	$(compose_db_cmd) stop
 
 docker-restart:
 	@echo "🔁 Restarting local: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
+	@if [ -n "$$($(compose_db_cmd) ps -q)" ]; then \
+		echo "✅ Database is already running. Skipping DB restart."; \
+	else \
+		echo "🚀 Database not running. Starting..."; \
+		$(compose_db_cmd) down --remove-orphans; \
+		$(compose_db_cmd) up -d; \
+	fi
 	$(MAKE) docker-image-clean
 	$(compose_cmd) build --no-cache
 	$(compose_cmd) up -d --force-recreate

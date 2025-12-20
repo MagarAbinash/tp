@@ -22,7 +22,8 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 
 	s.App.Get("/", s.HelloWorldHandler)
 
-	s.App.Get("/health", s.healthHandler)
+	s.App.Get("/health/price", s.priceHealthHandler)
+	s.App.Get("/health/trade", s.tradeHealthHandler)
 
 	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
 	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
@@ -39,7 +40,12 @@ func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 	return c.JSON(resp)
 }
 
-func (s *FiberServer) healthHandler(c *fiber.Ctx) error {
+func (s *FiberServer) priceHealthHandler(c *fiber.Ctx) error {
 	res := s.price_db.Health()
+	return c.JSON(res)
+}
+
+func (s *FiberServer) tradeHealthHandler(c *fiber.Ctx) error {
+	res := s.trade_db.Health()
 	return c.JSON(res)
 }
