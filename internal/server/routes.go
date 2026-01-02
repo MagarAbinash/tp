@@ -23,6 +23,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 	s.App.Get("/", s.HelloWorldHandler)
 
 	s.App.Get("/health", s.HealthHandler)
+	s.App.Get("/health/cache", s.CacheHealthHandler)
 
 	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
 	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
@@ -41,5 +42,13 @@ func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 
 func (s *FiberServer) HealthHandler(c *fiber.Ctx) error {
 	res := s.db.Health()
+	return c.JSON(res)
+}
+
+func (s *FiberServer) CacheHealthHandler(c *fiber.Ctx) error {
+	res := s.cache.Health()
+	if res["status"] == "down" {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(res)
+	}
 	return c.JSON(res)
 }

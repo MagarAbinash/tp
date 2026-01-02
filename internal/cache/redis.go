@@ -62,7 +62,6 @@ func New() Service {
 
 	client := redis.NewClient(&redis.Options{
 		Addr:     fmt.Sprintf("%s:%s", redisHost, redisPort),
-		Username: redisUser,
 		Password: redisPassword,
 		DB:       0, // default DB
 	})
