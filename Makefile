@@ -50,7 +50,7 @@ watch:
 migrationPath := "internal/database/migrations"
 
 # === LOCAL variable (UNCHANGED) ===
-dsn := "danphe_price:Danphe_Pr!c3@tcp(localhost:3306)/pricing_db?parseTime=true"
+dsn := danphe_price:Danphe_Pr!c3@tcp(localhost:3302)/pricing_db?parseTime=true&multiStatements=true
 LOCAL_COMPOSE := docker-compose.yml
 DB_COMPOSE := docker-compose.db.yml
 LOCAL_SERVER_NAME := pricing
