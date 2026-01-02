@@ -18,11 +18,40 @@ services:
       - ./.air.toml:/app/.air.toml
     networks:
       - centroid
+    depends_on:
+      pricing_db:
+        condition: service_healthy
     # Add security capabilities for debugging
     security_opt:
       - "apparmor=unconfined"
     cap_add:
       - SYS_PTRACE
+
+  pricing_db:
+    image: mysql:latest
+    restart: unless-stopped
+    command: [ "mysqld", "--port=${PRICING_DB_PORT}" ]
+    environment:
+      MYSQL_DATABASE: ${PRICING_DB_DATABASE}
+      MYSQL_USER: ${PRICING_DB_USERNAME}
+      MYSQL_PASSWORD: ${PRICING_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${PRICING_DB_ROOT_PASSWORD}
+    ports:
+      - "${PRICING_DB_PORT}:${PRICING_DB_PORT}"
+    volumes:
+      - price_mysql_volume_bp:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "--ssl-mode=DISABLED", "ping", "-P", "${PRICING_DB_PORT}", "-h", "localhost", "-u", "${PRICING_DB_USERNAME}", "--password=${PRICING_DB_PASSWORD}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - centroid
+
+volumes:
+  price_mysql_volume_bp:
+
 
 networks:
   centroid:

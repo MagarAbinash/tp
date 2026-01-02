@@ -3,15 +3,13 @@ package server
 import (
 	"github.com/gofiber/fiber/v2"
 
-	pricingDatabase "centroid-pricing/internal/database/pricing"
-	tradingDatabase "centroid-pricing/internal/database/trading"
+	db "centroid-pricing/internal/database"
 )
 
 type FiberServer struct {
 	*fiber.App
 
-	price_db pricingDatabase.Service
-	trade_db tradingDatabase.Service
+	db db.Service
 }
 
 func New() *FiberServer {
@@ -21,8 +19,7 @@ func New() *FiberServer {
 			AppName:      "centroid-pricing",
 		}),
 
-		price_db: pricingDatabase.New(),
-		trade_db: tradingDatabase.New(),
+		db: db.New(),
 	}
 
 	return server
