@@ -1,6 +1,7 @@
 package database
 
 import (
+	"centroid-pricing/internal/models"
 	"context"
 	"database/sql"
 	"fmt"
@@ -22,6 +23,14 @@ type Service interface {
 	// Close terminates the database connection.
 	// It returns an error if the connection cannot be closed.
 	Close() error
+
+	// Symbol Cateogry
+	GetSymbolCategories() ([]models.SymbolCategory, error)
+	GetSymbolCategoryByID(id int) (models.SymbolCategory, error)
+
+	// Symbols
+	GetSymbols() ([]models.Symbol, error)
+	GetSymbolByID(id int) (models.Symbol, error)
 }
 
 type service struct {
@@ -44,7 +53,7 @@ func New() Service {
 	}
 
 	// Opening a driver typically will not attempt to connect to the database.
-	db, err := sql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%s)/%s", username, password, host, port, dbname))
+	db, err := sql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&multiStatements=true", username, password, host, port, dbname))
 	if err != nil {
 		// This will not be a connection error, but a DSN parse error or
 		// another initialization error.

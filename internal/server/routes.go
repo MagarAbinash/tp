@@ -28,6 +28,17 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
 	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
 
+	// protected := s.App.Group("/api", middleware.AuthMiddleware())
+	protected := s.App.Group("/api")
+
+	// Symbol Category Routes
+	protected.Get("/symbol-categories", s.GetSymbolCategories)
+	protected.Get("/symbol-categories/:symbol_category_id", s.GetSymbolCategoryByID)
+
+	// Symbol Routes
+	protected.Get("/symbols", s.GetSymbols)
+	protected.Get("/symbols/:symbol_id", s.GetSymbolByID)
+
 }
 
 func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
