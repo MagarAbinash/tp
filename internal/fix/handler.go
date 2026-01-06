@@ -1,7 +1,10 @@
 package fix
 
 import (
+	"centroid-pricing/internal/models"
+	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
+	"context"
 	"encoding/json"
 	"log"
 	"sync"
@@ -12,6 +15,7 @@ import (
 	"github.com/quickfixgo/fix44/marketdatarequest"
 	"github.com/quickfixgo/quickfix"
 	"github.com/quickfixgo/tag"
+	"github.com/shopspring/decimal"
 )
 
 const (
@@ -26,7 +30,7 @@ var (
 	debounceTimers    = make(map[string]*time.Timer)
 )
 
-// HandleMarketData parses and broadcasts market data updates
+// HandleMarketData parses and broadcasts market data updates using TickDataEnriched model
 func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	var symbolField field.SymbolField
 	if err := msg.Body.Get(&symbolField); err != nil {
@@ -49,13 +53,22 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
+	// Initialize TickDataEnriched with zero values
+	tickData := models.TickDataEnriched{
+		Timestamp: time.Now(),
+	}
+
+	// Get symbol ID from cache if available
+	if a.Cache != nil {
+		tickData.SymbolID = a.Cache.GetSymbolID(context.Background(), symbol)
+	}
+
+	// Collect bid and ask from entries
 	for i := 0; i < group.Len(); i++ {
 		entry := group.Get(i)
 
 		var entryType field.MDEntryTypeField
 		var px field.MDEntryPxField
-		var size field.MDEntrySizeField
-		var entryTime field.MDEntryTimeField
 
 		if err := entry.Get(&entryType); err != nil {
 			log.Printf("[MarketData] Missing MDEntryType: %v", err)
@@ -65,61 +78,72 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 			log.Printf("[MarketData] Missing MDEntryPx: %v", err)
 			continue
 		}
-		if err := entry.Get(&size); err != nil {
-			log.Printf("[MarketData] Missing MDEntrySize: %v", err)
-			continue
-		}
-		if err := entry.Get(&entryTime); err != nil {
-			log.Printf("[MarketData] Missing MDEntryTime: %v", err)
-			continue
-		}
 
-		entryTypeStr := map[string]string{
-			string(enum.MDEntryType_BID):   "Bid",
-			string(enum.MDEntryType_OFFER): "Ask",
-		}[string(entryType.Value())]
-		if entryTypeStr == "" {
-			entryTypeStr = string(entryType.Value())
-		}
-
-		tick := map[string]string{
-			"symbol":    symbol,
-			"type":      entryTypeStr,
-			"price":     px.String(),
-			"size":      size.String(),
-			"entryTime": entryTime.String(),
-		}
-
-		data, err := json.Marshal(tick)
+		price, err := decimal.NewFromString(px.String())
 		if err != nil {
-			log.Printf("[MarketData] JSON marshal error: %v", err)
+			log.Printf("[MarketData] Failed to parse price: %v", err)
 			continue
 		}
 
-		if a.WSHub != nil {
+		switch entryType.Value() {
+		case enum.MDEntryType_BID:
+			tickData.Bid = price
+		case enum.MDEntryType_OFFER:
+			tickData.Ask = price
+		}
+	}
+
+	// Calculate spread (Ask - Bid)
+	if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
+		tickData.Spread = tickData.Ask.Sub(tickData.Bid)
+	}
+
+	// Set LastPrice as the mid-price (average of Bid and Ask) if both are available
+	if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
+		tickData.LastPrice = tickData.Bid.Add(tickData.Ask).Div(decimal.NewFromInt(2))
+	} else if !tickData.Bid.IsZero() {
+		tickData.LastPrice = tickData.Bid
+	} else if !tickData.Ask.IsZero() {
+		tickData.LastPrice = tickData.Ask
+	}
+
+	// Note: High and Low would need historical tracking which is outside the scope of this handler
+	// They remain zero unless populated from elsewhere
+
+	// Submit tick data to worker pool for CSV writing and minute bar aggregation
+	if a.TickWorker != nil {
+		a.TickWorker.Submit(worker.TickDataJob(tickData))
+	}
+
+	data, err := json.Marshal(tickData)
+	if err != nil {
+		log.Printf("[MarketData] JSON marshal error: %v", err)
+		return
+	}
+
+	if a.WSHub != nil {
+		select {
+		case a.WSHub.Broadcast <- ws.Message{
+			RoomID: symbol,
+			Data:   data,
+		}:
+			// sent OK
+		case <-a.WSHub.Done:
+			log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+			return
+		default:
+			// Channel full → drop oldest item
 			select {
-			case a.WSHub.Broadcast <- ws.Message{
+			case <-a.WSHub.Broadcast:
+				// dropped oldest message
+			default:
+				// If somehow empty, continue silently
+			}
+
+			// Now insert newest message (always accepted)
+			a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,
 				Data:   data,
-			}:
-				// sent OK
-			case <-a.WSHub.Done:
-				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
-				return
-			default:
-				// Channel full → drop oldest item
-				select {
-				case <-a.WSHub.Broadcast:
-					// dropped oldest message
-				default:
-					// If somehow empty, continue silently
-				}
-
-				// Now insert newest message (always accepted)
-				a.WSHub.Broadcast <- ws.Message{
-					RoomID: symbol,
-					Data:   data,
-				}
 			}
 		}
 	}

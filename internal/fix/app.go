@@ -1,6 +1,8 @@
 package fix
 
 import (
+	"centroid-pricing/internal/cache"
+	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"log"
 	"sync"
@@ -11,14 +13,16 @@ import (
 )
 
 type PricingApplication struct {
-	mu        sync.RWMutex
-	sessionID quickfix.SessionID
-	loggedOn  bool
-	settings  *quickfix.Settings
-	username  string
-	password  string
-	Initiator *quickfix.Initiator
-	WSHub     *ws.Hub
+	mu         sync.RWMutex
+	sessionID  quickfix.SessionID
+	loggedOn   bool
+	settings   *quickfix.Settings
+	username   string
+	password   string
+	Initiator  *quickfix.Initiator
+	WSHub      *ws.Hub
+	Cache      cache.Service
+	TickWorker *worker.TickDataWorkerPool
 }
 
 func NewFixApp() *PricingApplication {

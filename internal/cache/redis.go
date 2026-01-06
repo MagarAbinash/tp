@@ -30,6 +30,12 @@ type Service interface {
 	SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) (bool, error)
 	Expire(ctx context.Context, key string, expiration time.Duration) error
 	TTL(ctx context.Context, key string) (time.Duration, error)
+
+	// Symbol cache operations
+	SetSymbol(ctx context.Context, name string, id int) error
+	GetSymbolID(ctx context.Context, name string) int
+	GetSymbolName(ctx context.Context, id int) string
+	DeleteSymbol(ctx context.Context, name string, id int) error
 }
 
 type service struct {

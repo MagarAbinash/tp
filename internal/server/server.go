@@ -10,8 +10,8 @@ import (
 type FiberServer struct {
 	*fiber.App
 
-	db    db.Service
-	cache cache.Service
+	DB    db.Service
+	Cache cache.Service
 }
 
 func New() *FiberServer {
@@ -21,8 +21,8 @@ func New() *FiberServer {
 			AppName:      "centroid-pricing",
 		}),
 
-		db:    db.New(),
-		cache: cache.New(),
+		DB:    db.New(),
+		Cache: cache.New(),
 	}
 
 	return server

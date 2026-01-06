@@ -41,12 +41,12 @@ func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 }
 
 func (s *FiberServer) HealthHandler(c *fiber.Ctx) error {
-	res := s.db.Health()
+	res := s.DB.Health()
 	return c.JSON(res)
 }
 
 func (s *FiberServer) CacheHealthHandler(c *fiber.Ctx) error {
-	res := s.cache.Health()
+	res := s.Cache.Health()
 	if res["status"] == "down" {
 		return c.Status(fiber.StatusServiceUnavailable).JSON(res)
 	}

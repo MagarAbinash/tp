@@ -32,3 +32,5 @@ main
 # OS X generated file
 .DS_Store
 
+# data directory that holds the tick data csv files
+data/

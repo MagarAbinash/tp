@@ -3,6 +3,7 @@ package main
 import (
 	"centroid-pricing/internal/fix"
 	"centroid-pricing/internal/server"
+	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
 	"fmt"
@@ -77,6 +78,9 @@ func main() {
 	fiberServer := server.New()
 	hub = ws.NewHub()
 
+	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
+	defer tickPool.Stop()
+
 	// Start Hub
 	go hub.Run()
 
@@ -91,6 +95,8 @@ func main() {
 
 	// Set WSHub in fixApp
 	fixApp.WSHub = hub
+	fixApp.TickWorker = tickPool
+	fixApp.Cache = fiberServer.Cache
 
 	// Start FIX session
 	fixStarted := make(chan error, 1)

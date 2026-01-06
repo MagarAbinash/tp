@@ -6,6 +6,11 @@ CREATE TABLE symbol_category (
     category VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
     leverage int NOT NULL DEFAULT 1,
+    commission DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    markup DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    slippage DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    long_swap DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    short_swap DECIMAL(15, 5) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     archived_at TIMESTAMP NULL
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
@@ -43,10 +48,26 @@ CREATE TABLE minute_bars (
     close_ask DECIMAL(20, 8) NOT NULL,
     tick_count INTEGER NOT NULL DEFAULT 0,
     volume DECIMAL(20, 8) NOT NULL DEFAULT 0,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     -- Composite Primary Key for speed (Clustered Index)
     PRIMARY KEY (symbol_id, timestamp),
     CONSTRAINT fk_minute_bars_symbol FOREIGN KEY (symbol_id) REFERENCES symbol (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- 4. Create Symbol Params
+CREATE TABLE symbol_parameter (
+    symbol_id int NOT NULL,
+    leverage int NOT NULL DEFAULT 1,
+    commission DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    markup DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    slippage DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    long_swap DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    short_swap DECIMAL(15, 5) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    archived_at TIMESTAMP NULL,
+    PRIMARY KEY (symbol_id),
+    CONSTRAINT fk_symbol_parameter_symbol FOREIGN KEY (symbol_id) REFERENCES symbol (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- +goose StatementEnd
@@ -54,6 +75,8 @@ CREATE TABLE minute_bars (
 -- +goose StatementBegin
 -- Drop in reverse order of dependency
 DROP TABLE IF EXISTS minute_bars;
+
+DROP TABLE IF EXISTS symbol_parameter;
 
 DROP TABLE IF EXISTS symbol;
 

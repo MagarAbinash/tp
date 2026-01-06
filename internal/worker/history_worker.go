@@ -1,7 +1,7 @@
 package worker
 
 import (
-	"context"
+	// "context"
 	"encoding/csv"
 	"fmt"
 	"log"
@@ -10,13 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"centroid-pricing/internal/cache"
+	db "centroid-pricing/internal/database"
 	"centroid-pricing/internal/models"
 
 	"github.com/shopspring/decimal"
-)
-
-var (
-	SaveMinuteBar func(ctx context.Context, bar *models.MinuteBar) (*models.MinuteBar, error)
 )
 
 // TickDataJob is enqueued by ReadPump when new tick data arrives
@@ -44,12 +42,18 @@ type TickDataWorkerPool struct {
 
 	// Configuration
 	flushInterval time.Duration
+
+	// Database
+	db db.Service
+
+	// Cache
+	cache cache.Service
 }
 
 var tickDataWorker *TickDataWorkerPool
 
 // NewTickDataWorkerPool creates and starts a pool of workers for tick data processing
-func NewTickDataWorkerPool(workerCount int, bufferSize int, dataDir string) *TickDataWorkerPool {
+func NewTickDataWorkerPool(workerCount int, bufferSize int, dataDir string, db db.Service, cache cache.Service) *TickDataWorkerPool {
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
 		log.Printf("Failed to create data directory: %v", err)
 	}
@@ -61,6 +65,8 @@ func NewTickDataWorkerPool(workerCount int, bufferSize int, dataDir string) *Tic
 		dataDir:       dataDir,
 		minuteBars:    make(map[string]*models.MinuteBar),
 		flushInterval: time.Minute,
+		db:            db,
+		cache:         cache,
 	}
 
 	// Open initial daily file
@@ -237,7 +243,6 @@ func (t *TickDataWorkerPool) updateMinuteBar(job TickDataJob) error {
 			TickCount:   0,
 			Volume:      decimal.Zero,
 			LastUpdated: job.Timestamp,
-			Spread:      job.Spread,
 		}
 		t.minuteBars[key] = bar
 	}
@@ -300,17 +305,18 @@ func (t *TickDataWorkerPool) flushMinuteBars() {
 	}
 	t.aggMutex.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	// TDOD: call db directly
+	// ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// defer cancel()
 
-	for key, bar := range barsToFlush {
-		if _, err := SaveMinuteBar(ctx, bar); err != nil {
-			log.Printf("Failed to save minute bar %s: %v", key, err)
-			t.aggMutex.Lock()
-			t.minuteBars[key] = bar
-			t.aggMutex.Unlock()
-		}
-	}
+	// for key, bar := range barsToFlush {
+	// 	if _, err := SaveMinuteBar(ctx, bar); err != nil {
+	// 		log.Printf("Failed to save minute bar %s: %v", key, err)
+	// 		t.aggMutex.Lock()
+	// 		t.minuteBars[key] = bar
+	// 		t.aggMutex.Unlock()
+	// 	}
+	// }
 }
 
 // closeCSVFile closes the current CSV file
