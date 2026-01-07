@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+
 	utils "centroid-pricing/internal/utility"
 
 	"github.com/gofiber/fiber/v2"
@@ -28,12 +30,24 @@ func (s *FiberServer) GetSymbolCategoryByID(c *fiber.Ctx) error {
 	return c.JSON(res)
 }
 
-// Symbol Handler
+// Symbol Handler - uses cache-aside pattern
 func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
+	ctx := context.Background()
+
+	// Try cache first
+	if cached := s.Cache.GetAllSymbols(ctx); cached != nil {
+		return c.JSON(cached)
+	}
+
+	// Cache miss - fetch from DB
 	res, err := s.DB.GetSymbols()
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	// Populate cache for next time
+	_ = s.Cache.SetAllSymbols(ctx, res)
+
 	return c.JSON(res)
 }
 
@@ -43,9 +57,21 @@ func (s *FiberServer) GetSymbolByID(c *fiber.Ctx) error {
 		return utils.PathParamError(c, err)
 	}
 
+	ctx := context.Background()
+
+	// Try cache first
+	if cached := s.Cache.GetSymbolByID(ctx, id); cached != nil {
+		return c.JSON(cached)
+	}
+
+	// Cache miss - fetch from DB
 	res, err := s.DB.GetSymbolByID(id)
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	// Populate cache for next time
+	_ = s.Cache.SetSymbol(ctx, res)
+
 	return c.JSON(res)
 }

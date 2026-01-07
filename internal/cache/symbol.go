@@ -1,70 +1,84 @@
 package cache
 
 import (
+	"centroid-pricing/internal/models"
 	"context"
 	"fmt"
 	"strconv"
-	"time"
 )
 
 const (
-	symbolNameKeyPrefix = "symbol:name:" // symbol:name:XAUUSD → "1"
-	symbolIDKeyPrefix   = "symbol:id:"   // symbol:id:1 → "XAUUSD"
-	symbolCacheExpiry   = 24 * time.Hour
+	symbolByNameKeyPrefix = "symbol:name:" // symbol:name:XAUUSD → full Symbol JSON
+	symbolByIDKeyPrefix   = "symbol:id:"   // symbol:id:1 → full Symbol JSON
+	symbolsAllKey         = "symbols:all"  // symbols:all → []Symbol JSON array
 )
 
-// SetSymbol stores a symbol name→ID and ID→name mapping in Redis
-func (s *service) SetSymbol(ctx context.Context, name string, id int) error {
-	nameKey := symbolNameKeyPrefix + name
-	idKey := symbolIDKeyPrefix + strconv.Itoa(id)
+// SetSymbol stores a Symbol object in Redis, keyed by both name and ID (never expires)
+func (s *service) SetSymbol(ctx context.Context, symbol models.Symbol) error {
+	nameKey := symbolByNameKeyPrefix + symbol.Symbol
+	idKey := symbolByIDKeyPrefix + strconv.Itoa(symbol.ID)
 
-	// Store name → ID mapping
-	if err := s.Set(ctx, nameKey, id, symbolCacheExpiry); err != nil {
-		return fmt.Errorf("failed to cache symbol name %s: %w", name, err)
+	// Store by name (0 = never expires)
+	if err := s.Set(ctx, nameKey, symbol, 0); err != nil {
+		return fmt.Errorf("failed to cache symbol by name %s: %w", symbol.Symbol, err)
 	}
 
-	// Store ID → name mapping
-	if err := s.Set(ctx, idKey, name, symbolCacheExpiry); err != nil {
-		return fmt.Errorf("failed to cache symbol ID %d: %w", id, err)
+	// Store by ID
+	if err := s.Set(ctx, idKey, symbol, 0); err != nil {
+		return fmt.Errorf("failed to cache symbol by ID %d: %w", symbol.ID, err)
 	}
 
 	return nil
 }
 
-// GetSymbolID returns the symbol ID for a given symbol name
-// Returns 0 if symbol is not found
-func (s *service) GetSymbolID(ctx context.Context, name string) int {
-	key := symbolNameKeyPrefix + name
-	result, err := s.Get(ctx, key)
-	if err != nil {
-		return 0
+// GetSymbolByName returns the full Symbol object for a given symbol name
+func (s *service) GetSymbolByName(ctx context.Context, name string) *models.Symbol {
+	key := symbolByNameKeyPrefix + name
+	var symbol models.Symbol
+	if err := s.GetJSON(ctx, key, &symbol); err != nil {
+		return nil
 	}
-
-	id, err := strconv.Atoi(result)
-	if err != nil {
-		return 0
-	}
-	return id
+	return &symbol
 }
 
-// GetSymbolName returns the symbol name for a given symbol ID
-// Returns empty string if symbol is not found
-func (s *service) GetSymbolName(ctx context.Context, id int) string {
-	key := symbolIDKeyPrefix + strconv.Itoa(id)
-	result, err := s.Get(ctx, key)
-	if err != nil {
-		return ""
+// GetSymbolByID returns the full Symbol object for a given symbol ID
+func (s *service) GetSymbolByID(ctx context.Context, id int) *models.Symbol {
+	key := symbolByIDKeyPrefix + strconv.Itoa(id)
+	var symbol models.Symbol
+	if err := s.GetJSON(ctx, key, &symbol); err != nil {
+		return nil
 	}
-	return result
+	return &symbol
 }
 
-// DeleteSymbol removes a symbol from the cache
+// DeleteSymbol removes a symbol from the cache by both name and ID
 func (s *service) DeleteSymbol(ctx context.Context, name string, id int) error {
-	nameKey := symbolNameKeyPrefix + name
-	idKey := symbolIDKeyPrefix + strconv.Itoa(id)
+	nameKey := symbolByNameKeyPrefix + name
+	idKey := symbolByIDKeyPrefix + strconv.Itoa(id)
 
 	if err := s.Delete(ctx, nameKey, idKey); err != nil {
 		return fmt.Errorf("failed to delete symbol from cache: %w", err)
 	}
 	return nil
+}
+
+// SetAllSymbols caches the entire symbols array + individual symbols (never expires)
+func (s *service) SetAllSymbols(ctx context.Context, symbols []models.Symbol) error {
+	if err := s.Set(ctx, symbolsAllKey, symbols, 0); err != nil {
+		return fmt.Errorf("failed to cache all symbols: %w", err)
+	}
+	// Also cache individual symbols for name/ID lookups
+	for _, symbol := range symbols {
+		_ = s.SetSymbol(ctx, symbol)
+	}
+	return nil
+}
+
+// GetAllSymbols retrieves the cached symbols array
+func (s *service) GetAllSymbols(ctx context.Context) []models.Symbol {
+	var symbols []models.Symbol
+	if err := s.GetJSON(ctx, symbolsAllKey, &symbols); err != nil {
+		return nil
+	}
+	return symbols
 }

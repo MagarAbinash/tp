@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"centroid-pricing/internal/models"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -32,9 +33,11 @@ type Service interface {
 	TTL(ctx context.Context, key string) (time.Duration, error)
 
 	// Symbol cache operations
-	SetSymbol(ctx context.Context, name string, id int) error
-	GetSymbolID(ctx context.Context, name string) int
-	GetSymbolName(ctx context.Context, id int) string
+	SetSymbol(ctx context.Context, symbol models.Symbol) error
+	SetAllSymbols(ctx context.Context, symbols []models.Symbol) error
+	GetSymbolByName(ctx context.Context, name string) *models.Symbol
+	GetSymbolByID(ctx context.Context, id int) *models.Symbol
+	GetAllSymbols(ctx context.Context) []models.Symbol
 	DeleteSymbol(ctx context.Context, name string, id int) error
 }
 
@@ -43,9 +46,9 @@ type service struct {
 }
 
 var (
-	redisHost     = os.Getenv("REDIS_HOST")
-	redisPort     = os.Getenv("REDIS_PORT")
-	redisUser     = os.Getenv("REDIS_USER")
+	redisHost = os.Getenv("REDIS_HOST")
+	redisPort = os.Getenv("REDIS_PORT")
+	// redisUser     = os.Getenv("REDIS_USER")
 	redisPassword = os.Getenv("REDIS_PASSWORD")
 	redisInstance *service
 )

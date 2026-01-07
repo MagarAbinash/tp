@@ -60,7 +60,9 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 
 	// Get symbol ID from cache if available
 	if a.Cache != nil {
-		tickData.SymbolID = a.Cache.GetSymbolID(context.Background(), symbol)
+		if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
+			tickData.SymbolID = sym.ID
+		}
 	}
 
 	// Collect bid and ask from entries
