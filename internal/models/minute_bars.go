@@ -22,3 +22,13 @@ type MinuteBar struct {
 	CreatedAt   time.Time       `json:"created_at"`
 	LastUpdated time.Time       `json:"last_updated"`
 }
+
+type MinuteBarResponse struct {
+	SymbolID  int             `db:"symbol_id" json:"symbol_id"`
+	Timestamp time.Time       `db:"timestamp" json:"timestamp"`
+	Open      decimal.Decimal `db:"open_bid" json:"open"`
+	High      decimal.Decimal `db:"high_bid" json:"high"`
+	Low       decimal.Decimal `db:"low_bid" json:"low"`
+	Close     decimal.Decimal `db:"close_bid" json:"close"`
+	Volume    decimal.Decimal `db:"volume" json:"volume"`
+}

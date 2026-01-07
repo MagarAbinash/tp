@@ -1,7 +1,7 @@
 package worker
 
 import (
-	// "context"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"log"
@@ -312,18 +312,17 @@ func (t *TickDataWorkerPool) flushMinuteBars() {
 	}
 	t.aggMutex.Unlock()
 
-	// TDOD: call db directly
-	// ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	// defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
-	// for key, bar := range barsToFlush {
-	// 	if _, err := SaveMinuteBar(ctx, bar); err != nil {
-	// 		log.Printf("Failed to save minute bar %s: %v", key, err)
-	// 		t.aggMutex.Lock()
-	// 		t.minuteBars[key] = bar
-	// 		t.aggMutex.Unlock()
-	// 	}
-	// }
+	for key, bar := range barsToFlush {
+		if _, err := t.db.CreateMinuteBars(ctx, *bar); err != nil {
+			log.Printf("Failed to save minute bar %s: %v", key, err)
+			t.aggMutex.Lock()
+			t.minuteBars[key] = bar
+			t.aggMutex.Unlock()
+		}
+	}
 }
 
 // closeCSVFile closes the current CSV file

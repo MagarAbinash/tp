@@ -31,6 +31,12 @@ type Service interface {
 	// Symbols
 	GetSymbols() ([]models.Symbol, error)
 	GetSymbolByID(id int) (models.Symbol, error)
+
+	// Minute Bars
+	CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error)
+	GetMinuteBar(ctx context.Context, symbolID int, timestamp time.Time) (*models.MinuteBar, error)
+	GetMinuteBars(ctx context.Context, symbolID int, start, end time.Time) ([]*models.MinuteBar, error)
+	GetLatestMinuteBars(symbolID int, before time.Time, limit int) ([]models.MinuteBarResponse, error)
 }
 
 type service struct {
