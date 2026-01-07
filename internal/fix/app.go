@@ -23,6 +23,7 @@ type PricingApplication struct {
 	WSHub      *ws.Hub
 	Cache      cache.Service
 	TickWorker *worker.TickDataWorkerPool
+	Publisher  cache.Publisher
 }
 
 func NewFixApp() *PricingApplication {

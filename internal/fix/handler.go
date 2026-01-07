@@ -117,6 +117,13 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		a.TickWorker.Submit(worker.TickDataJob(tickData))
 	}
 
+	// Publish tick data to Redis Pub/Sub channel
+	if a.Publisher != nil {
+		if err := a.Publisher.PublishTickData(context.Background(), symbol, tickData); err != nil {
+			log.Printf("[MarketData] Failed to publish tick data: %v", err)
+		}
+	}
+
 	data, err := json.Marshal(tickData)
 	if err != nil {
 		log.Printf("[MarketData] JSON marshal error: %v", err)

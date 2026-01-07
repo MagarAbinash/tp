@@ -1,6 +1,7 @@
 package main
 
 import (
+	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/fix"
 	"centroid-pricing/internal/server"
 	"centroid-pricing/internal/worker"
@@ -97,6 +98,7 @@ func main() {
 	fixApp.WSHub = hub
 	fixApp.TickWorker = tickPool
 	fixApp.Cache = fiberServer.Cache
+	fixApp.Publisher = cache.NewPublisher()
 
 	// Start FIX session
 	fixStarted := make(chan error, 1)
