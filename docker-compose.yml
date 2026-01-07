@@ -16,6 +16,7 @@ services:
       - ./go.mod:/app/go.mod
       - ./go.sum:/app/go.sum
       - ./.air.toml:/app/.air.toml
+      - ./data:/app/data
     networks:
       - centroid
     depends_on:

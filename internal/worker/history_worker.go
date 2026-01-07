@@ -54,15 +54,22 @@ var tickDataWorker *TickDataWorkerPool
 
 // NewTickDataWorkerPool creates and starts a pool of workers for tick data processing
 func NewTickDataWorkerPool(workerCount int, bufferSize int, dataDir string, db db.Service, cache cache.Service) *TickDataWorkerPool {
-	if err := os.MkdirAll(dataDir, 0755); err != nil {
-		log.Printf("Failed to create data directory: %v", err)
+	// Get absolute path for clarity
+	absDataDir, err := filepath.Abs(dataDir)
+	if err != nil {
+		log.Fatalf("Failed to resolve data directory path: %v", err)
+	}
+	log.Printf("Tick data will be saved to: %s", absDataDir)
+
+	if err := os.MkdirAll(absDataDir, 0755); err != nil {
+		log.Fatalf("Failed to create data directory %s: %v", absDataDir, err)
 	}
 
 	tickDataWorker = &TickDataWorkerPool{
 		jobs:          make(chan TickDataJob, bufferSize),
 		quit:          make(chan struct{}),
 		running:       true,
-		dataDir:       dataDir,
+		dataDir:       absDataDir,
 		minuteBars:    make(map[string]*models.MinuteBar),
 		flushInterval: time.Minute,
 		db:            db,
@@ -176,7 +183,7 @@ func (t *TickDataWorkerPool) rotateCSVFile(ts time.Time) error {
 		return fmt.Errorf("failed to stat CSV file: %w", err)
 	}
 	if stat.Size() == 0 {
-		headers := []string{"ID", "SymbolID", "Bid", "Ask", "High", "Low", "Timestamp"}
+		headers := []string{"ID", "SymbolID", "Bid", "Ask", "High", "Low", "Spread", "Timestamp"}
 		if err := writer.Write(headers); err != nil {
 			return fmt.Errorf("failed to write CSV headers: %w", err)
 		}
