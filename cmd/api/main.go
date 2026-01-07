@@ -63,6 +63,35 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 	done <- true
 }
 
+// prePopulateCache loads symbols and categories from database into Redis cache at startup
+func prePopulateCache(s *server.FiberServer) {
+	ctx := context.Background()
+
+	// Load and cache symbols
+	symbols, err := s.DB.GetSymbols()
+	if err != nil {
+		log.Printf("[Cache] Warning: Failed to load symbols from DB: %v", err)
+	} else if len(symbols) > 0 {
+		if err := s.Cache.SetAllSymbols(ctx, symbols); err != nil {
+			log.Printf("[Cache] Warning: Failed to cache symbols: %v", err)
+		} else {
+			log.Printf("[Cache] Pre-populated %d symbols into Redis", len(symbols))
+		}
+	}
+
+	// Load and cache symbol categories
+	categories, err := s.DB.GetSymbolCategories()
+	if err != nil {
+		log.Printf("[Cache] Warning: Failed to load symbol categories from DB: %v", err)
+	} else if len(categories) > 0 {
+		if err := s.Cache.SetAllSymbolCategories(ctx, categories); err != nil {
+			log.Printf("[Cache] Warning: Failed to cache symbol categories: %v", err)
+		} else {
+			log.Printf("[Cache] Pre-populated %d symbol categories into Redis", len(categories))
+		}
+	}
+}
+
 func main() {
 	// Parse PORT with proper error handling
 	portStr := os.Getenv("PORT")
@@ -78,6 +107,9 @@ func main() {
 	fixApp = fix.NewFixApp()
 	fiberServer := server.New()
 	hub = ws.NewHub()
+
+	// Pre-populate cache with symbols and categories from database
+	prePopulateCache(fiberServer)
 
 	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
 	defer tickPool.Stop()

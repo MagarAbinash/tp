@@ -8,10 +8,16 @@ import (
 )
 
 const (
-	symbolByNameKeyPrefix = "symbol:name:" // symbol:name:XAUUSD → full Symbol JSON
-	symbolByIDKeyPrefix   = "symbol:id:"   // symbol:id:1 → full Symbol JSON
-	symbolsAllKey         = "symbols:all"  // symbols:all → []Symbol JSON array
+	symbolByNameKeyPrefix = "symbol:name:"          // symbol:name:XAUUSD → full Symbol JSON
+	symbolByIDKeyPrefix   = "symbol:id:"            // symbol:id:1 → full Symbol JSON
+	symbolsAllKey         = "symbols:all"           // symbols:all → []Symbol JSON array
+	categoryByIDKeyPrefix = "symbol_category:id:"   // symbol_category:id:1 → full SymbolCategory JSON
+	categoriesAllKey      = "symbol_categories:all" // symbol_categories:all → []SymbolCategory JSON array
 )
+
+// ============================================
+// Symbol Caching
+// ============================================
 
 // SetSymbol stores a Symbol object in Redis, keyed by both name and ID (never expires)
 func (s *service) SetSymbol(ctx context.Context, symbol models.Symbol) error {
@@ -81,4 +87,48 @@ func (s *service) GetAllSymbols(ctx context.Context) []models.Symbol {
 		return nil
 	}
 	return symbols
+}
+
+// ============================================
+// Symbol Category Caching
+// ============================================
+
+// SetSymbolCategory stores a SymbolCategory object in Redis (never expires)
+func (s *service) SetSymbolCategory(ctx context.Context, category models.SymbolCategory) error {
+	key := categoryByIDKeyPrefix + strconv.Itoa(category.ID)
+	if err := s.Set(ctx, key, category, 0); err != nil {
+		return fmt.Errorf("failed to cache symbol category %d: %w", category.ID, err)
+	}
+	return nil
+}
+
+// GetSymbolCategoryByID returns the full SymbolCategory object for a given ID
+func (s *service) GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory {
+	key := categoryByIDKeyPrefix + strconv.Itoa(id)
+	var category models.SymbolCategory
+	if err := s.GetJSON(ctx, key, &category); err != nil {
+		return nil
+	}
+	return &category
+}
+
+// SetAllSymbolCategories caches the entire categories array + individual categories
+func (s *service) SetAllSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error {
+	if err := s.Set(ctx, categoriesAllKey, categories, 0); err != nil {
+		return fmt.Errorf("failed to cache all symbol categories: %w", err)
+	}
+	// Also cache individual categories for ID lookups
+	for _, category := range categories {
+		_ = s.SetSymbolCategory(ctx, category)
+	}
+	return nil
+}
+
+// GetAllSymbolCategories retrieves the cached categories array
+func (s *service) GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory {
+	var categories []models.SymbolCategory
+	if err := s.GetJSON(ctx, categoriesAllKey, &categories); err != nil {
+		return nil
+	}
+	return categories
 }

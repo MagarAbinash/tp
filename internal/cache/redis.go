@@ -40,13 +40,11 @@ type Service interface {
 	GetAllSymbols(ctx context.Context) []models.Symbol
 	DeleteSymbol(ctx context.Context, name string, id int) error
 
-	// Symbol category
-	SetSymbolCategory(ctx context.Context, symbolCategory models.SymbolCategory) error
-	SetAllSymbolCategories(ctx context.Context, symbolCategories []models.SymbolCategory) error
-	GetSymbolCategoryByName(ctx context.Context, name string) *models.SymbolCategory
+	// Symbol category cache operations
+	SetSymbolCategory(ctx context.Context, category models.SymbolCategory) error
+	SetAllSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error
 	GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory
 	GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory
-	DeleteSymbolCategory(ctx context.Context, name string, id int) error
 }
 
 type service struct {
