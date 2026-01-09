@@ -45,6 +45,10 @@ type Service interface {
 	SetAllSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error
 	GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory
 	GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory
+
+	// Account parameter cache operations
+	GetAccountParams(ctx context.Context, accountID int) (*models.AccountParams, error)
+	SetAccountParams(ctx context.Context, params models.AccountParams) error
 }
 
 type service struct {

@@ -26,7 +26,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 	s.App.Get("/health/cache", s.CacheHealthHandler)
 
 	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
-	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
+	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers, s.Cache)))
 
 	// protected := s.App.Group("/api", middleware.AuthMiddleware())
 	protected := s.App.Group("/api")

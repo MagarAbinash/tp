@@ -1,8 +1,12 @@
 package ws
 
 import (
+	"centroid-pricing/internal/cache"
+	"context"
 	"encoding/json"
 	"log"
+	"strconv"
+	"time"
 
 	"github.com/gofiber/contrib/websocket"
 	"github.com/google/uuid"
@@ -13,13 +17,38 @@ type SubscriptionHandlers struct {
 	UnsubscribeFunc func(symbol string)
 }
 
-func ServeWS(hub *Hub, handlers *SubscriptionHandlers) func(*websocket.Conn) {
+// ServeWS handles new WebSocket connections.
+// It extracts account_id from query params and loads account parameters from cache.
+// Usage: ws://host/ws?account_id=1001
+func ServeWS(hub *Hub, handlers *SubscriptionHandlers, cacheService cache.Service) func(*websocket.Conn) {
 	return func(conn *websocket.Conn) {
+		// Extract account_id from query params
+		accountIDStr := conn.Query("account_id", "0")
+		accountID, err := strconv.Atoi(accountIDStr)
+		if err != nil {
+			log.Printf("Invalid account_id: %s, using default (no adjustments)", accountIDStr)
+			accountID = 0
+		}
+
 		client := &Client{
 			ID:            uuid.New().String(),
+			AccountID:     accountID,
 			Conn:          conn,
 			Send:          make(chan []byte, ClientSendBufferSize),
 			Subscriptions: make(map[string]bool),
+		}
+
+		// Load account parameters from cache if account ID is provided
+		if accountID > 0 && cacheService != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			params, err := cacheService.GetAccountParams(ctx, accountID)
+			if err != nil {
+				log.Printf("Could not load account params for account %d: %v", accountID, err)
+			} else {
+				client.Params = params
+				log.Printf("Loaded account params for account %d", accountID)
+			}
 		}
 
 		select {

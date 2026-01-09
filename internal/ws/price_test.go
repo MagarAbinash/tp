@@ -1,0 +1,120 @@
+package ws
+
+import (
+	"centroid-pricing/internal/models"
+	"testing"
+
+	"github.com/shopspring/decimal"
+)
+
+func TestAdjustPrice_NilParams(t *testing.T) {
+	tick := models.TickDataEnriched{
+		Bid:       decimal.NewFromFloat(1.1000),
+		Ask:       decimal.NewFromFloat(1.1005),
+		Spread:    decimal.NewFromFloat(0.0005),
+		LastPrice: decimal.NewFromFloat(1.10025),
+	}
+
+	result := AdjustPrice(tick, nil)
+
+	if !result.Bid.Equal(tick.Bid) {
+		t.Errorf("Expected bid %v, got %v", tick.Bid, result.Bid)
+	}
+	if !result.Ask.Equal(tick.Ask) {
+		t.Errorf("Expected ask %v, got %v", tick.Ask, result.Ask)
+	}
+}
+
+func TestAdjustPrice_WithMarkup(t *testing.T) {
+	tick := models.TickDataEnriched{
+		Bid:       decimal.NewFromFloat(1.1000),
+		Ask:       decimal.NewFromFloat(1.1005),
+		Spread:    decimal.NewFromFloat(0.0005),
+		LastPrice: decimal.NewFromFloat(1.10025),
+	}
+
+	params := &models.AccountParams{
+		AccountID:  1001,
+		Markup:     decimal.NewFromFloat(0.0001), // 1 pip
+		Commission: decimal.Zero,
+	}
+
+	result := AdjustPrice(tick, params)
+
+	expectedBid := decimal.NewFromFloat(1.0999)    // 1.1000 - 0.0001
+	expectedAsk := decimal.NewFromFloat(1.1006)    // 1.1005 + 0.0001
+	expectedSpread := decimal.NewFromFloat(0.0007) // 1.1006 - 1.0999
+
+	if !result.Bid.Equal(expectedBid) {
+		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)
+	}
+	if !result.Ask.Equal(expectedAsk) {
+		t.Errorf("Expected ask %v, got %v", expectedAsk, result.Ask)
+	}
+	if !result.Spread.Equal(expectedSpread) {
+		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	}
+}
+
+func TestAdjustPrice_WithCommission(t *testing.T) {
+	tick := models.TickDataEnriched{
+		Bid:       decimal.NewFromFloat(1.1000),
+		Ask:       decimal.NewFromFloat(1.1005),
+		Spread:    decimal.NewFromFloat(0.0005),
+		LastPrice: decimal.NewFromFloat(1.10025),
+	}
+
+	params := &models.AccountParams{
+		AccountID:  1001,
+		Markup:     decimal.Zero,
+		Commission: decimal.NewFromFloat(0.5), // 0.5 per side = 1.0 total
+	}
+
+	result := AdjustPrice(tick, params)
+
+	// Bid and Ask unchanged since no markup
+	if !result.Bid.Equal(tick.Bid) {
+		t.Errorf("Expected bid %v, got %v", tick.Bid, result.Bid)
+	}
+	if !result.Ask.Equal(tick.Ask) {
+		t.Errorf("Expected ask %v, got %v", tick.Ask, result.Ask)
+	}
+
+	// Spread = 0.0005 + 2*0.5 = 1.0005
+	expectedSpread := decimal.NewFromFloat(1.0005)
+	if !result.Spread.Equal(expectedSpread) {
+		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	}
+}
+
+func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
+	tick := models.TickDataEnriched{
+		Bid:       decimal.NewFromFloat(1.1000),
+		Ask:       decimal.NewFromFloat(1.1005),
+		Spread:    decimal.NewFromFloat(0.0005),
+		LastPrice: decimal.NewFromFloat(1.10025),
+	}
+
+	params := &models.AccountParams{
+		AccountID:  1001,
+		Markup:     decimal.NewFromFloat(0.0001),
+		Commission: decimal.NewFromFloat(0.0001),
+	}
+
+	result := AdjustPrice(tick, params)
+
+	expectedBid := decimal.NewFromFloat(1.0999)
+	expectedAsk := decimal.NewFromFloat(1.1006)
+	// Spread = (1.1006 - 1.0999) + 2*0.0001 = 0.0007 + 0.0002 = 0.0009
+	expectedSpread := decimal.NewFromFloat(0.0009)
+
+	if !result.Bid.Equal(expectedBid) {
+		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)
+	}
+	if !result.Ask.Equal(expectedAsk) {
+		t.Errorf("Expected ask %v, got %v", expectedAsk, result.Ask)
+	}
+	if !result.Spread.Equal(expectedSpread) {
+		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	}
+}

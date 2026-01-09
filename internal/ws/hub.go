@@ -1,6 +1,8 @@
 package ws
 
 import (
+	"centroid-pricing/internal/models"
+	"encoding/json"
 	"log"
 	"sync"
 
@@ -20,10 +22,12 @@ type WSMessage struct {
 
 type Client struct {
 	ID              string
+	AccountID       int // Trading account ID
 	Conn            *websocket.Conn
 	Send            chan []byte
 	subscriptionsMu sync.RWMutex
-	Subscriptions   map[string]bool // rooms subscribed to
+	Subscriptions   map[string]bool       // rooms subscribed to
+	Params          *models.AccountParams // Account-specific pricing parameters
 }
 
 func (c *Client) Subscribe(roomID string) {
@@ -116,10 +120,25 @@ func (h *Hub) Run() {
 			}
 			h.clientMu.RUnlock()
 
+			// Parse the raw tick data once
+			var baseTick models.TickDataEnriched
+			if err := json.Unmarshal(message.Data, &baseTick); err != nil {
+				log.Printf("Failed to unmarshal tick data: %v", err)
+				continue
+			}
+
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
+					// Apply per-client price adjustments
+					adjustedTick := AdjustPrice(baseTick, client.Params)
+					adjustedData, err := json.Marshal(adjustedTick)
+					if err != nil {
+						log.Printf("Failed to marshal adjusted tick: %v", err)
+						continue
+					}
+
 					select {
-					case client.Send <- message.Data:
+					case client.Send <- adjustedData:
 					default:
 						// Client send buffer full or closed
 						h.clientMu.Lock()
