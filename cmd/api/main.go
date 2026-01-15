@@ -3,6 +3,7 @@ package main
 import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/fix"
+	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
@@ -27,8 +28,9 @@ const (
 )
 
 var (
-	fixApp *fix.PricingApplication
-	hub    *ws.Hub
+	fixApp         *fix.PricingApplication
+	hub            *ws.Hub
+	cacheScheduler *scheduler.CacheRefreshScheduler
 )
 
 func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
@@ -44,6 +46,11 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 	// Shutdown Hub first to stop accepting new messages
 	if hub != nil {
 		hub.Shutdown()
+	}
+
+	// Stop cache refresh scheduler
+	if cacheScheduler != nil {
+		cacheScheduler.Stop()
 	}
 
 	// Stop FIX session
@@ -130,6 +137,12 @@ func main() {
 
 	// Pre-populate cache with symbols and categories from database
 	prePopulateCache(fiberServer)
+
+	// Start cache refresh scheduler (runs daily at 4:00 AM)
+	cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
+	if err := cacheScheduler.Start(); err != nil {
+		log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
+	}
 
 	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
 	defer tickPool.Stop()

@@ -26,21 +26,22 @@ import (
 //         }
 
 type Symbol struct {
-	ID           int             `json:"id"`
-	SymbolID     int             `json:"symbol_id"`
-	Symbol       string          `json:"symbol"`
-	CategoryID   int             `json:"category_id"`
-	Description  *string         `json:"symbol_description"`
-	ContractSize int             `json:"contract_size"`
-	Digit        int             `json:"digits"`
-	QuoteCCY     *string         `json:"quote_currency"`
-	MinLot       decimal.Decimal `json:"min_lot"`
-	MaxLot       decimal.Decimal `json:"max_lot"`
-	LotStep      decimal.Decimal `json:"lot_step"`
-	TradingHours *string         `json:"trading_hours"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
-	ArchivedAt   *time.Time      `json:"archived_at"`
+	ID              int             `json:"id"`
+	SymbolID        int             `json:"symbol_id"`
+	Symbol          string          `json:"symbol"`
+	CategoryID      int             `json:"category_id"`
+	Description     *string         `json:"symbol_description"`
+	ContractSize    int             `json:"contract_size"`
+	Digit           int             `json:"digits"`
+	QuoteCCY        *string         `json:"quote_currency"`
+	MinLot          decimal.Decimal `json:"min_lot"`
+	MaxLot          decimal.Decimal `json:"max_lot"`
+	LotStep         decimal.Decimal `json:"lot_step"`
+	TradingHours    *string         `json:"trading_hours"`
+	PreviousClosing decimal.Decimal `json:"previous_closing"`
+	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"`
+	ArchivedAt      *time.Time      `json:"archived_at"`
 }
 
 type SymbolParameter struct {

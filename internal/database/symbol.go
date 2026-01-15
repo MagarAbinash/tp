@@ -4,6 +4,7 @@ import (
 	"centroid-pricing/internal/models"
 	"database/sql"
 	"errors"
+	"time"
 )
 
 // Symbol Category
@@ -50,9 +51,18 @@ func (s *service) GetSymbolCategoryByID(id int) (models.SymbolCategory, error) {
 func (s *service) GetSymbols() ([]models.Symbol, error) {
 	var res []models.Symbol
 
-	query := `SELECT * FROM symbol`
+	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
+	LEFT JOIN ( 
+		SELECT close_bid, symbol_id from minute_bars 
+		WHERE timestamp < ? 
+		ORDER BY timestamp 
+		DESC LIMIT 1
+	) mb on s.id = mb.symbol_id`
 
-	rows, err := s.db.Query(query)
+	// Use today's date at 4:00 AM UTC
+	now := time.Now().UTC()
+	today4AM := time.Date(now.Year(), now.Month(), now.Day(), 4, 0, 0, 0, time.UTC)
+	rows, err := s.db.Query(query, today4AM)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -65,7 +75,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 		var symbol models.Symbol
 		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
 			&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt); err != nil {
+			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
 			return nil, err
 		}
 		symbol.SymbolID = symbol.ID
@@ -77,11 +87,19 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	var symbol models.Symbol
 
-	query := `SELECT * FROM symbol WHERE id = ?`
+	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
+	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ?
+	WHERE s.id = ?
+	ORDER BY mb.timestamp DESC
+	LIMIT 1`
 
-	if err := s.db.QueryRow(query, id).Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
+	// Use today's date at 4:00 AM UTC
+	now := time.Now().UTC()
+	now4AM := time.Date(now.Year(), now.Month(), now.Day(), 4, 0, 0, 0, time.UTC)
+
+	if err := s.db.QueryRow(query, now4AM, id).Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
 		&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-		&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt); err != nil {
+		&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
 		return symbol, err
 	}
 	symbol.SymbolID = symbol.ID
