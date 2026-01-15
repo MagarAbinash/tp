@@ -1,0 +1,268 @@
+basePath: /
+definitions:
+  models.Symbol:
+    properties:
+      archived_at:
+        type: string
+      category_id:
+        type: integer
+      contract_size:
+        type: integer
+      created_at:
+        type: string
+      digits:
+        type: integer
+      id:
+        type: integer
+      lot_step:
+        type: number
+      max_lot:
+        type: number
+      min_lot:
+        type: number
+      quote_currency:
+        type: string
+      symbol:
+        type: string
+      symbol_description:
+        type: string
+      symbol_id:
+        type: integer
+      trading_hours:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.SymbolCategory:
+    properties:
+      archived_at:
+        type: string
+      category:
+        type: string
+      commission:
+        type: number
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      leverage:
+        type: integer
+      long_swap:
+        type: number
+      markup:
+        type: number
+      short_swap:
+        type: number
+      slippage:
+        type: number
+    type: object
+host: localhost:8002
+info:
+  contact:
+    email: support@centroid.com
+    name: API Support
+  description: API for market data pricing, symbols, and WebSocket connections.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: Centroid Pricing API
+  version: "1.0"
+paths:
+  /:
+    get:
+      description: Returns a simple hello message with environment info
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Hello World
+      tags:
+      - general
+  /api/symbol-categories:
+    get:
+      description: Returns all symbol categories from cache or database
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SymbolCategory'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List all symbol categories
+      tags:
+      - symbol-categories
+  /api/symbol-categories/{symbol_category_id}:
+    get:
+      description: Returns a single symbol category by its ID
+      parameters:
+      - description: Symbol Category ID
+        in: path
+        name: symbol_category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolCategory'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get symbol category by ID
+      tags:
+      - symbol-categories
+  /api/symbols:
+    get:
+      description: Returns all trading symbols from cache or database
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Symbol'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List all symbols
+      tags:
+      - symbols
+  /api/symbols/{symbol_id}:
+    get:
+      description: Returns a single symbol by its ID
+      parameters:
+      - description: Symbol ID
+        in: path
+        name: symbol_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Symbol'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get symbol by ID
+      tags:
+      - symbols
+  /health:
+    get:
+      description: Returns the health status of the database connection
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Database Health Check
+      tags:
+      - health
+  /health/cache:
+    get:
+      description: Returns the health status of the Redis cache connection
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cache Health Check
+      tags:
+      - health
+  /ws:
+    get:
+      description: |-
+        Upgrades HTTP connection to WebSocket for real-time market data streaming.
+        After connection, send JSON messages to subscribe/unsubscribe to symbols.
+
+        **Message Format:**
+        Subscribe: `{"event": "subscribe", "room_id": "EURUSD"}`
+        Unsubscribe: `{"event": "unsubscribe", "room_id": "EURUSD"}`
+
+        **Response Format:**
+        Price updates are broadcast as JSON with bid/ask prices.
+      parameters:
+      - description: Account ID for personalized pricing parameters
+        in: query
+        name: account_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "101":
+          description: Switching Protocols - WebSocket connection established
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: WebSocket Connection for Market Data
+      tags:
+      - websocket
+securityDefinitions:
+  Bearer:
+    description: Type "Bearer" followed by a space and JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

@@ -73,8 +73,8 @@ func NewPublisherWithClient(client *redis.Client) Publisher {
 func (p *publisher) PublishTickData(ctx context.Context, symbol string, tickData models.TickDataEnriched) error {
 	// Use symbol ID if available, otherwise use symbol name
 	var channel string
-	if tickData.SymbolID > 0 {
-		channel = fmt.Sprintf("%s:%d", TickDataChannel, tickData.SymbolID)
+	if tickData.ID > 0 {
+		channel = fmt.Sprintf("%s:%d", TickDataChannel, tickData.ID)
 	} else {
 		channel = fmt.Sprintf("%s:%s", TickDataChannel, symbol)
 	}

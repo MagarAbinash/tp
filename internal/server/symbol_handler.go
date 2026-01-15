@@ -3,12 +3,20 @@ package server
 import (
 	"context"
 
+	"centroid-pricing/internal/models"
 	utils "centroid-pricing/internal/utility"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-// Symbol Handler - uses cache-aside pattern
+// GetSymbols godoc
+// @Summary      List all symbols
+// @Description  Returns all trading symbols from cache or database
+// @Tags         symbols
+// @Produce      json
+// @Success      200  {array}   models.Symbol
+// @Failure      500  {object}  map[string]string
+// @Router       /api/symbols [get]
 func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 	ctx := context.Background()
 
@@ -29,6 +37,16 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 	return c.JSON(res)
 }
 
+// GetSymbolByID godoc
+// @Summary      Get symbol by ID
+// @Description  Returns a single symbol by its ID
+// @Tags         symbols
+// @Produce      json
+// @Param        symbol_id  path      int  true  "Symbol ID"
+// @Success      200        {object}  models.Symbol
+// @Failure      400        {object}  map[string]string
+// @Failure      500        {object}  map[string]string
+// @Router       /api/symbols/{symbol_id} [get]
 func (s *FiberServer) GetSymbolByID(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_id")
 	if err != nil {
@@ -53,3 +71,6 @@ func (s *FiberServer) GetSymbolByID(c *fiber.Ctx) error {
 
 	return c.JSON(res)
 }
+
+// Ensure models package is imported for swagger
+var _ models.Symbol

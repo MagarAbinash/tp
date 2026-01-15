@@ -43,7 +43,25 @@ watch:
             fi; \
         fi
 
-.PHONY: all build run test clean watch docker-run docker-down itest
+# Generate Swagger documentation
+swagger:
+	@echo "Generating Swagger documentation..."
+	@if command -v swag > /dev/null; then \
+		swag init -g cmd/api/main.go -o docs; \
+		echo "Swagger docs generated in docs/"; \
+	else \
+		read -p "Go's 'swag' is not installed. Do you want to install it? [Y/n] " choice; \
+		if [ "$$choice" != "n" ] && [ "$$choice" != "N" ]; then \
+			go install github.com/swaggo/swag/cmd/swag@latest; \
+			swag init -g cmd/api/main.go -o docs; \
+			echo "Swagger docs generated in docs/"; \
+		else \
+			echo "You chose not to install swag. Exiting..."; \
+			exit 1; \
+		fi; \
+	fi
+
+.PHONY: all build run test clean watch swagger docker-run docker-down itest
 
 
 # === Project Variables (UNCHANGED) ===

@@ -6,14 +6,20 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+type Bar struct {
+	Open   decimal.Decimal `json:"o"`
+	High   decimal.Decimal `json:"h"`
+	Low    decimal.Decimal `json:"l"`
+	Close  decimal.Decimal `json:"c"`
+	Volume int64           `json:"v"`
+}
+
 type TickDataEnriched struct {
 	ID        int             `json:"id"`
-	SymbolID  int             `json:"symbol_id"`
-	Bid       decimal.Decimal `json:"bid"`
-	Ask       decimal.Decimal `json:"ask"`
-	High      decimal.Decimal `json:"high"`
-	Low       decimal.Decimal `json:"low"`
-	Timestamp time.Time       `json:"timestamp"`
-	Spread    decimal.Decimal `json:"spread"`
-	LastPrice decimal.Decimal `json:"last_price"`
+	Symbol    string          `json:"symbol"`
+	TimeFrame string          `json:"tf"`
+	Bid       decimal.Decimal `json:"b"`
+	Ask       decimal.Decimal `json:"a"`
+	Bar       Bar             `json:"bar"`
+	Timestamp time.Time       `json:"t"`
 }

@@ -33,12 +33,12 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.AccountParams) mod
 	if !params.Commission.IsZero() {
 		newSpread = newSpread.Add(params.Commission.Mul(decimal.NewFromInt(2)))
 	}
-	adjusted.Spread = newSpread
+	// adjusted.Spread = newSpread
 
 	// Recalculate LastPrice as midpoint of adjusted bid/ask
-	if !adjusted.Ask.IsZero() && !adjusted.Bid.IsZero() {
-		adjusted.LastPrice = adjusted.Bid.Add(adjusted.Ask).Div(decimal.NewFromInt(2))
-	}
+	// if !adjusted.Ask.IsZero() && !adjusted.Bid.IsZero() {
+	// 	adjusted.LastPrice = adjusted.Bid.Add(adjusted.Ask).Div(decimal.NewFromInt(2))
+	// }
 
 	return adjusted
 }

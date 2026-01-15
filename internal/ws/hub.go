@@ -14,10 +14,9 @@ const (
 )
 
 type WSMessage struct {
-	Event   string `json:"event"`
-	RoomID  string `json:"room_id,omitempty"`
-	Sender  string `json:"sender,omitempty"`
-	Message string `json:"message"`
+	Event     string `json:"a"`
+	RoomID    string `json:"id"`
+	TimeFrame string `json:"tf"`
 }
 
 type Client struct {

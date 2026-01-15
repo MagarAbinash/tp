@@ -9,10 +9,10 @@ import (
 
 func TestAdjustPrice_NilParams(t *testing.T) {
 	tick := models.TickDataEnriched{
-		Bid:       decimal.NewFromFloat(1.1000),
-		Ask:       decimal.NewFromFloat(1.1005),
-		Spread:    decimal.NewFromFloat(0.0005),
-		LastPrice: decimal.NewFromFloat(1.10025),
+		Bid: decimal.NewFromFloat(1.1000),
+		Ask: decimal.NewFromFloat(1.1005),
+		// Spread:    decimal.NewFromFloat(0.0005),
+		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
 	result := AdjustPrice(tick, nil)
@@ -27,10 +27,10 @@ func TestAdjustPrice_NilParams(t *testing.T) {
 
 func TestAdjustPrice_WithMarkup(t *testing.T) {
 	tick := models.TickDataEnriched{
-		Bid:       decimal.NewFromFloat(1.1000),
-		Ask:       decimal.NewFromFloat(1.1005),
-		Spread:    decimal.NewFromFloat(0.0005),
-		LastPrice: decimal.NewFromFloat(1.10025),
+		Bid: decimal.NewFromFloat(1.1000),
+		Ask: decimal.NewFromFloat(1.1005),
+		// Spread:    decimal.NewFromFloat(0.0005),
+		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
 	params := &models.AccountParams{
@@ -41,9 +41,9 @@ func TestAdjustPrice_WithMarkup(t *testing.T) {
 
 	result := AdjustPrice(tick, params)
 
-	expectedBid := decimal.NewFromFloat(1.0999)    // 1.1000 - 0.0001
-	expectedAsk := decimal.NewFromFloat(1.1006)    // 1.1005 + 0.0001
-	expectedSpread := decimal.NewFromFloat(0.0007) // 1.1006 - 1.0999
+	expectedBid := decimal.NewFromFloat(1.0999) // 1.1000 - 0.0001
+	expectedAsk := decimal.NewFromFloat(1.1006) // 1.1005 + 0.0001
+	// expectedSpread := decimal.NewFromFloat(0.0007) // 1.1006 - 1.0999
 
 	if !result.Bid.Equal(expectedBid) {
 		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)
@@ -51,17 +51,17 @@ func TestAdjustPrice_WithMarkup(t *testing.T) {
 	if !result.Ask.Equal(expectedAsk) {
 		t.Errorf("Expected ask %v, got %v", expectedAsk, result.Ask)
 	}
-	if !result.Spread.Equal(expectedSpread) {
-		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
-	}
+	// if !result.Spread.Equal(expectedSpread) {
+	// 	t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	// }
 }
 
 func TestAdjustPrice_WithCommission(t *testing.T) {
 	tick := models.TickDataEnriched{
-		Bid:       decimal.NewFromFloat(1.1000),
-		Ask:       decimal.NewFromFloat(1.1005),
-		Spread:    decimal.NewFromFloat(0.0005),
-		LastPrice: decimal.NewFromFloat(1.10025),
+		Bid: decimal.NewFromFloat(1.1000),
+		Ask: decimal.NewFromFloat(1.1005),
+		// Spread:    decimal.NewFromFloat(0.0005),
+		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
 	params := &models.AccountParams{
@@ -81,18 +81,18 @@ func TestAdjustPrice_WithCommission(t *testing.T) {
 	}
 
 	// Spread = 0.0005 + 2*0.5 = 1.0005
-	expectedSpread := decimal.NewFromFloat(1.0005)
-	if !result.Spread.Equal(expectedSpread) {
-		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
-	}
+	// expectedSpread := decimal.NewFromFloat(1.0005)
+	// if !result.Spread.Equal(expectedSpread) {
+	// 	t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	// }
 }
 
 func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 	tick := models.TickDataEnriched{
-		Bid:       decimal.NewFromFloat(1.1000),
-		Ask:       decimal.NewFromFloat(1.1005),
-		Spread:    decimal.NewFromFloat(0.0005),
-		LastPrice: decimal.NewFromFloat(1.10025),
+		Bid: decimal.NewFromFloat(1.1000),
+		Ask: decimal.NewFromFloat(1.1005),
+		// Spread:    decimal.NewFromFloat(0.0005),
+		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
 	params := &models.AccountParams{
@@ -106,7 +106,7 @@ func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 	expectedBid := decimal.NewFromFloat(1.0999)
 	expectedAsk := decimal.NewFromFloat(1.1006)
 	// Spread = (1.1006 - 1.0999) + 2*0.0001 = 0.0007 + 0.0002 = 0.0009
-	expectedSpread := decimal.NewFromFloat(0.0009)
+	// expectedSpread := decimal.NewFromFloat(0.0009)
 
 	if !result.Bid.Equal(expectedBid) {
 		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)
@@ -114,7 +114,7 @@ func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 	if !result.Ask.Equal(expectedAsk) {
 		t.Errorf("Expected ask %v, got %v", expectedAsk, result.Ask)
 	}
-	if !result.Spread.Equal(expectedSpread) {
-		t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
-	}
+	// if !result.Spread.Equal(expectedSpread) {
+	// 	t.Errorf("Expected spread %v, got %v", expectedSpread, result.Spread)
+	// }
 }

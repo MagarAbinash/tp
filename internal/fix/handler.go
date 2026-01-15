@@ -61,9 +61,10 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	// Get symbol ID from cache if available
 	if a.Cache != nil {
 		if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
-			tickData.SymbolID = sym.ID
+			tickData.ID = sym.ID
 		}
 	}
+	tickData.Symbol = symbol
 
 	// Collect bid and ask from entries
 	for i := 0; i < group.Len(); i++ {
@@ -96,17 +97,20 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	}
 
 	// Calculate spread (Ask - Bid)
-	if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
-		tickData.Spread = tickData.Ask.Sub(tickData.Bid)
-	}
+	// if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
+	// 	tickData.Spread = tickData.Ask.Sub(tickData.Bid)
+	// }
 
-	// Set LastPrice as the mid-price (average of Bid and Ask) if both are available
-	if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
-		tickData.LastPrice = tickData.Bid.Add(tickData.Ask).Div(decimal.NewFromInt(2))
-	} else if !tickData.Bid.IsZero() {
-		tickData.LastPrice = tickData.Bid
-	} else if !tickData.Ask.IsZero() {
-		tickData.LastPrice = tickData.Ask
+	if a.DB != nil {
+		db := *a.DB
+		bar, err := db.GetLastMinuteBar(context.Background(), tickData.ID)
+		if err != nil {
+			log.Printf("[MarketData] Failed to get last minute bar: %v", err)
+		}
+		tickData.Bar.Open = bar.OpenBid
+		tickData.Bar.High = bar.HighBid
+		tickData.Bar.Low = bar.LowBid
+		tickData.Bar.Close = bar.CloseBid
 	}
 
 	// Note: High and Low would need historical tracking which is outside the scope of this handler

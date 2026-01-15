@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/swagger"
 
 	"github.com/gofiber/contrib/websocket"
 )
@@ -19,6 +20,9 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 		AllowCredentials: false, // credentials require explicit origins
 		MaxAge:           300,
 	}))
+
+	// Swagger documentation route
+	s.App.Get("/swagger/*", swagger.HandlerDefault)
 
 	s.App.Get("/", s.HelloWorldHandler)
 
@@ -41,6 +45,13 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 
 }
 
+// HelloWorldHandler godoc
+// @Summary      Hello World
+// @Description  Returns a simple hello message with environment info
+// @Tags         general
+// @Produce      json
+// @Success      200  {object}  map[string]string
+// @Router       / [get]
 func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 	env := os.Getenv("APP_ENV")
 	resp := fiber.Map{
@@ -51,11 +62,26 @@ func (s *FiberServer) HelloWorldHandler(c *fiber.Ctx) error {
 	return c.JSON(resp)
 }
 
+// HealthHandler godoc
+// @Summary      Database Health Check
+// @Description  Returns the health status of the database connection
+// @Tags         health
+// @Produce      json
+// @Success      200  {object}  map[string]string
+// @Router       /health [get]
 func (s *FiberServer) HealthHandler(c *fiber.Ctx) error {
 	res := s.DB.Health()
 	return c.JSON(res)
 }
 
+// CacheHealthHandler godoc
+// @Summary      Cache Health Check
+// @Description  Returns the health status of the Redis cache connection
+// @Tags         health
+// @Produce      json
+// @Success      200  {object}  map[string]string
+// @Failure      503  {object}  map[string]string
+// @Router       /health/cache [get]
 func (s *FiberServer) CacheHealthHandler(c *fiber.Ctx) error {
 	res := s.Cache.Health()
 	if res["status"] == "down" {

@@ -170,7 +170,7 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int)
 	return bars, nil
 }
 
-func (s *service) getLastMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error) {
+func (s *service) GetLastMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error) {
 	const q = `
 		SELECT symbol_id, timestamp, open_bid, high_bid, low_bid, close_bid,
 			   open_ask, high_ask, low_ask, close_ask, tick_count, volume,

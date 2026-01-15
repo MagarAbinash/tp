@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 
+	_ "centroid-pricing/docs"
+
 	_ "github.com/joho/godotenv/autoload"
 )
 
@@ -92,6 +94,24 @@ func prePopulateCache(s *server.FiberServer) {
 	}
 }
 
+// @title           Centroid Pricing API
+// @version         1.0
+// @description     API for market data pricing, symbols, and WebSocket connections.
+// @termsOfService  http://swagger.io/terms/
+
+// @contact.name   API Support
+// @contact.email  support@centroid.com
+
+// @license.name  Apache 2.0
+// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
+
+// @host      localhost:8002
+// @BasePath  /
+
+// @securityDefinitions.apikey Bearer
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and JWT token.
 func main() {
 	// Parse PORT with proper error handling
 	portStr := os.Getenv("PORT")
@@ -130,6 +150,7 @@ func main() {
 	fixApp.WSHub = hub
 	fixApp.TickWorker = tickPool
 	fixApp.Cache = fiberServer.Cache
+	fixApp.DB = &fiberServer.DB
 	fixApp.Publisher = cache.NewPublisher()
 
 	// Start FIX session

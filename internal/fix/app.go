@@ -2,6 +2,7 @@ package fix
 
 import (
 	"centroid-pricing/internal/cache"
+	db "centroid-pricing/internal/database"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"log"
@@ -24,6 +25,7 @@ type PricingApplication struct {
 	Cache      cache.Service
 	TickWorker *worker.TickDataWorkerPool
 	Publisher  cache.Publisher
+	DB         *db.Service
 }
 
 func NewFixApp() *PricingApplication {

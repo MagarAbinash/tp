@@ -6,14 +6,34 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// {
+//             "contract_size": 100000,
+//             "created_at": "2025-11-06 13:19:35",
+//             "digits": 5,
+//             "id": 180,
+//             "lot_step": "0.01",
+//             "max_lot": "30.00",
+//             "min_lot": "0.01",
+//             "quote_currency": "CAD",
+//             "spread": "", // remaining
+//             "symbol": "AUDCAD",
+//             "symbol_description": "Australian Dollar vs Canadian Dollar",
+//             "symbol_id": 1,
+//             "tick_size": "0", // remaining
+//             "tick_value": "0.1", // remaining
+//             "trading_hours": "00:00 -23:58",
+//             "updated_at": "2025-12-18 11:33:40"
+//         }
+
 type Symbol struct {
 	ID           int             `json:"id"`
+	SymbolID     int             `json:"symbol_id"`
 	Symbol       string          `json:"symbol"`
 	CategoryID   int             `json:"category_id"`
-	Description  *string         `json:"description"`
+	Description  *string         `json:"symbol_description"`
 	ContractSize int             `json:"contract_size"`
-	Digit        int             `json:"digit"`
-	QuoteCCY     *string         `json:"quote_ccy"`
+	Digit        int             `json:"digits"`
+	QuoteCCY     *string         `json:"quote_currency"`
 	MinLot       decimal.Decimal `json:"min_lot"`
 	MaxLot       decimal.Decimal `json:"max_lot"`
 	LotStep      decimal.Decimal `json:"lot_step"`

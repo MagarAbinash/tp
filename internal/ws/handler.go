@@ -17,9 +17,23 @@ type SubscriptionHandlers struct {
 	UnsubscribeFunc func(symbol string)
 }
 
-// ServeWS handles new WebSocket connections.
-// It extracts account_id from query params and loads account parameters from cache.
-// Usage: ws://host/ws?account_id=1001
+// ServeWS godoc
+// @Summary      WebSocket Connection for Market Data
+// @Description  Upgrades HTTP connection to WebSocket for real-time market data streaming.
+// @Description  After connection, send JSON messages to subscribe/unsubscribe to symbols.
+// @Description
+// @Description  **Message Format:**
+// @Description  Subscribe: `{"event": "subscribe", "room_id": "EURUSD"}`
+// @Description  Unsubscribe: `{"event": "unsubscribe", "room_id": "EURUSD"}`
+// @Description
+// @Description  **Response Format:**
+// @Description  Price updates are broadcast as JSON with bid/ask prices.
+// @Tags         websocket
+// @Produce      json
+// @Param        account_id  query     int  false  "Account ID for personalized pricing parameters"
+// @Success      101  {string}  string  "Switching Protocols - WebSocket connection established"
+// @Failure      400  {object}  map[string]string  "Bad Request"
+// @Router       /ws [get]
 func ServeWS(hub *Hub, handlers *SubscriptionHandlers, cacheService cache.Service) func(*websocket.Conn) {
 	return func(conn *websocket.Conn) {
 		// Extract account_id from query params
@@ -111,10 +125,9 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 				roomID = "default"
 			}
 			outgoing, err := json.Marshal(WSMessage{
-				Event:   "message",
-				RoomID:  roomID,
-				Sender:  c.ID,
-				Message: incoming.Message,
+				Event:     "message",
+				RoomID:    roomID,
+				TimeFrame: incoming.TimeFrame,
 			})
 			if err != nil {
 				log.Println("marshal error:", err)

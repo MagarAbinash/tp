@@ -68,6 +68,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt); err != nil {
 			return nil, err
 		}
+		symbol.SymbolID = symbol.ID
 		res = append(res, symbol)
 	}
 	return res, nil
@@ -83,5 +84,6 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 		&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt); err != nil {
 		return symbol, err
 	}
+	symbol.SymbolID = symbol.ID
 	return symbol, nil
 }
