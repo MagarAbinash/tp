@@ -13,7 +13,7 @@ import (
 //   - Bid = RawBid - Markup (worse for buyer)
 //   - Ask = RawAsk + Markup (worse for seller)
 //   - Spread = (AdjustedAsk - AdjustedBid) + 2×Commission
-func AdjustPrice(tick models.TickDataEnriched, params *models.AccountParams) models.TickDataEnriched {
+func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountParams) models.TickDataEnriched {
 	if params == nil {
 		return tick
 	}

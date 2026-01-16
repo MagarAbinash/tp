@@ -33,7 +33,7 @@ func TestAdjustPrice_WithMarkup(t *testing.T) {
 		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
-	params := &models.AccountParams{
+	params := &models.ResolvedAccountParams{
 		AccountID:  1001,
 		Markup:     decimal.NewFromFloat(0.0001), // 1 pip
 		Commission: decimal.Zero,
@@ -64,7 +64,7 @@ func TestAdjustPrice_WithCommission(t *testing.T) {
 		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
-	params := &models.AccountParams{
+	params := &models.ResolvedAccountParams{
 		AccountID:  1001,
 		Markup:     decimal.Zero,
 		Commission: decimal.NewFromFloat(0.5), // 0.5 per side = 1.0 total
@@ -95,7 +95,7 @@ func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
-	params := &models.AccountParams{
+	params := &models.ResolvedAccountParams{
 		AccountID:  1001,
 		Markup:     decimal.NewFromFloat(0.0001),
 		Commission: decimal.NewFromFloat(0.0001),

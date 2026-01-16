@@ -46,9 +46,28 @@ type Service interface {
 	GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory
 	GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory
 
-	// Account parameter cache operations
-	GetAccountParams(ctx context.Context, accountID int) (*models.AccountParams, error)
-	SetAccountParams(ctx context.Context, params models.AccountParams) error
+	// Account Group Parameters cache operations (startup)
+	SetAccountGroupSymbolCategoryParam(ctx context.Context, groupID, categoryID int, param *models.AccountGroupSymbolCategoryParam) error
+	GetAccountGroupSymbolCategoryParam(ctx context.Context, groupID, categoryID int) *models.AccountGroupSymbolCategoryParam
+	SetSymbolGroupParam(ctx context.Context, groupID, symbolID int, param *models.AccountGroupSymbolParam) error
+	GetSymbolGroupParam(ctx context.Context, groupID, symbolID int) *models.AccountGroupSymbolParam
+
+	// Account cache operations (login/logout)
+	SetAccount(ctx context.Context, account *models.Account) error
+	GetAccount(ctx context.Context, accountID int) *models.Account
+	SetAccountParameter(ctx context.Context, param *models.AccountParameter) error
+	GetAccountParameter(ctx context.Context, accountID int) *models.AccountParameter
+	SetAccountSymbolParameter(ctx context.Context, param *models.AccountSymbolParameter) error
+	GetAccountSymbolParameter(ctx context.Context, accountID, symbolID int) *models.AccountSymbolParameter
+	SetAccountSymbolParameters(ctx context.Context, accountID int, params []models.AccountSymbolParameter) error
+	GetAccountSymbolParameters(ctx context.Context, accountID int) []models.AccountSymbolParameter
+
+	// Resolved parameters cache operations
+	SetResolvedParams(ctx context.Context, params *models.ResolvedAccountParams) error
+	GetResolvedParams(ctx context.Context, accountID, symbolID int) *models.ResolvedAccountParams
+
+	// Account cache cleanup (logout)
+	DeleteAccountCache(ctx context.Context, accountID int) error
 }
 
 type service struct {

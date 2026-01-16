@@ -1,12 +1,9 @@
 package ws
 
 import (
-	"centroid-pricing/internal/cache"
-	"context"
 	"encoding/json"
 	"log"
 	"strconv"
-	"time"
 
 	"github.com/gofiber/contrib/websocket"
 	"github.com/google/uuid"
@@ -34,7 +31,7 @@ type SubscriptionHandlers struct {
 // @Success      101  {string}  string  "Switching Protocols - WebSocket connection established"
 // @Failure      400  {object}  map[string]string  "Bad Request"
 // @Router       /ws [get]
-func ServeWS(hub *Hub, handlers *SubscriptionHandlers, cacheService cache.Service) func(*websocket.Conn) {
+func ServeWS(hub *Hub, handlers *SubscriptionHandlers) func(*websocket.Conn) {
 	return func(conn *websocket.Conn) {
 		// Extract account_id from query params
 		accountIDStr := conn.Query("account_id", "0")
@@ -50,19 +47,6 @@ func ServeWS(hub *Hub, handlers *SubscriptionHandlers, cacheService cache.Servic
 			Conn:          conn,
 			Send:          make(chan []byte, ClientSendBufferSize),
 			Subscriptions: make(map[string]bool),
-		}
-
-		// Load account parameters from cache if account ID is provided
-		if accountID > 0 && cacheService != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			params, err := cacheService.GetAccountParams(ctx, accountID)
-			if err != nil {
-				log.Printf("Could not load account params for account %d: %v", accountID, err)
-			} else {
-				client.Params = params
-				log.Printf("Loaded account params for account %d", accountID)
-			}
 		}
 
 		select {

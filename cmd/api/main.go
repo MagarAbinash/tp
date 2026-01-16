@@ -133,7 +133,7 @@ func main() {
 	// Initialize components
 	fixApp = fix.NewFixApp()
 	fiberServer := server.New()
-	hub = ws.NewHub()
+	hub = ws.NewHub(fiberServer.Cache)
 
 	// Pre-populate cache with symbols and categories from database
 	prePopulateCache(fiberServer)

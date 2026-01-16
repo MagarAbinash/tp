@@ -1,7 +1,9 @@
 package ws
 
 import (
+	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/models"
+	"context"
 	"encoding/json"
 	"log"
 	"sync"
@@ -25,8 +27,7 @@ type Client struct {
 	Conn            *websocket.Conn
 	Send            chan []byte
 	subscriptionsMu sync.RWMutex
-	Subscriptions   map[string]bool       // rooms subscribed to
-	Params          *models.AccountParams // Account-specific pricing parameters
+	Subscriptions   map[string]bool // rooms subscribed to
 }
 
 func (c *Client) Subscribe(roomID string) {
@@ -63,12 +64,13 @@ func (h *Hub) HasSubscribers(symbol string) bool {
 }
 
 type Hub struct {
-	Clients    map[string]*Client
-	clientMu   sync.RWMutex
-	Register   chan *Client
-	Unregister chan *Client
-	Broadcast  chan Message
-	Done       chan struct{}
+	Clients      map[string]*Client
+	clientMu     sync.RWMutex
+	Register     chan *Client
+	Unregister   chan *Client
+	Broadcast    chan Message
+	Done         chan struct{}
+	CacheService cache.Service
 }
 
 type Message struct {
@@ -76,13 +78,14 @@ type Message struct {
 	Data   []byte
 }
 
-func NewHub() *Hub {
+func NewHub(cacheService cache.Service) *Hub {
 	return &Hub{
-		Clients:    make(map[string]*Client),
-		Register:   make(chan *Client),
-		Unregister: make(chan *Client),
-		Broadcast:  make(chan Message),
-		Done:       make(chan struct{}, 1),
+		Clients:      make(map[string]*Client),
+		Register:     make(chan *Client),
+		Unregister:   make(chan *Client),
+		Broadcast:    make(chan Message),
+		Done:         make(chan struct{}, 1),
+		CacheService: cacheService,
 	}
 }
 
@@ -128,8 +131,10 @@ func (h *Hub) Run() {
 
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
+					ctx := context.Background()
+					params := h.CacheService.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
 					// Apply per-client price adjustments
-					adjustedTick := AdjustPrice(baseTick, client.Params)
+					adjustedTick := AdjustPrice(baseTick, params)
 					adjustedData, err := json.Marshal(adjustedTick)
 					if err != nil {
 						log.Printf("Failed to marshal adjusted tick: %v", err)
