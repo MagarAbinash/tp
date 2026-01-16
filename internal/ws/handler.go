@@ -21,8 +21,8 @@ type SubscriptionHandlers struct {
 // @Description  After connection, send JSON messages to subscribe/unsubscribe to symbols.
 // @Description
 // @Description  **Message Format:**
-// @Description  Subscribe: `{"event": "subscribe", "room_id": "EURUSD"}`
-// @Description  Unsubscribe: `{"event": "unsubscribe", "room_id": "EURUSD"}`
+// @Description  Subscribe: `{"event": "subscribe", "room_id": "55"}`
+// @Description  Unsubscribe: `{"event": "unsubscribe", "room_id": "55"}`
 // @Description
 // @Description  **Response Format:**
 // @Description  Price updates are broadcast as JSON with bid/ask prices.

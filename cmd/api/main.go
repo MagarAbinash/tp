@@ -5,6 +5,7 @@ import (
 	"centroid-pricing/internal/fix"
 	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
+	"centroid-pricing/internal/service"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -72,35 +73,6 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 	done <- true
 }
 
-// prePopulateCache loads symbols and categories from database into Redis cache at startup
-func prePopulateCache(s *server.FiberServer) {
-	ctx := context.Background()
-
-	// Load and cache symbols
-	symbols, err := s.DB.GetSymbols()
-	if err != nil {
-		log.Printf("[Cache] Warning: Failed to load symbols from DB: %v", err)
-	} else if len(symbols) > 0 {
-		if err := s.Cache.SetAllSymbols(ctx, symbols); err != nil {
-			log.Printf("[Cache] Warning: Failed to cache symbols: %v", err)
-		} else {
-			log.Printf("[Cache] Pre-populated %d symbols into Redis", len(symbols))
-		}
-	}
-
-	// Load and cache symbol categories
-	categories, err := s.DB.GetSymbolCategories()
-	if err != nil {
-		log.Printf("[Cache] Warning: Failed to load symbol categories from DB: %v", err)
-	} else if len(categories) > 0 {
-		if err := s.Cache.SetAllSymbolCategories(ctx, categories); err != nil {
-			log.Printf("[Cache] Warning: Failed to cache symbol categories: %v", err)
-		} else {
-			log.Printf("[Cache] Pre-populated %d symbol categories into Redis", len(categories))
-		}
-	}
-}
-
 // @title           Centroid Pricing API
 // @version         1.0
 // @description     API for market data pricing, symbols, and WebSocket connections.
@@ -136,7 +108,7 @@ func main() {
 	hub = ws.NewHub(fiberServer.Cache)
 
 	// Pre-populate cache with symbols and categories from database
-	prePopulateCache(fiberServer)
+	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
 
 	// Start cache refresh scheduler (runs daily at 4:00 AM)
 	cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
