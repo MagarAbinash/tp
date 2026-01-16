@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"strconv"
@@ -73,6 +74,8 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 		c.Conn.Close()
 	}()
 
+	ctx := context.Background()
+
 	for {
 		_, msg, err := c.Conn.ReadMessage()
 		if err != nil {
@@ -85,6 +88,23 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 			log.Println("invalid JSON:", err)
 			continue
 		}
+
+		/*
+			Here we get symbo id in string when subscrive is called in message.
+			First we convert it to int and then get symbol from cache.
+			Then we call subscribe function to subscribe to market data for that symbol with the name and room is also generated using symbol name..
+		*/
+		symbolID, err := strconv.Atoi(incoming.RoomID)
+		if err != nil {
+			log.Println("invalid symbol ID:", err)
+			continue
+		}
+		symbol := hub.CacheService.GetSymbolByID(ctx, symbolID)
+		if symbol == nil {
+			log.Println("symbol not found:", symbolID)
+			continue
+		}
+		incoming.RoomID = symbol.Symbol
 
 		switch incoming.Event {
 		case "subscribe":
