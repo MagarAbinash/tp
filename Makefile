@@ -128,6 +128,21 @@ docker-restart:
 	$(MAKE) docker-image-clean
 	$(compose_cmd) build --no-cache
 	$(compose_cmd) up -d --force-recreate
+
+docker-restart-logs:
+	@echo "🔁 Restarting with logs: prune images, rebuild, preserve data..."
+	$(compose_cmd) down --remove-orphans
+	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
+		echo "✅ Redis is already running. Skipping Redis restart."; \
+	else \
+		echo "🚀 Redis not running. Starting..."; \
+		$(compose_redis_cmd) down --remove-orphans; \
+		$(compose_redis_cmd) up -d; \
+	fi
+	$(MAKE) docker-image-clean
+	$(compose_cmd) build --no-cache
+	$(compose_cmd) up -d --force-recreate
+	@echo "📋 Tailing logs for development..."
 	$(compose_cmd) logs -f
 
 docker-logs:
