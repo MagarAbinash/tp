@@ -1,4 +1,6 @@
 # Simple Makefile for a Go project
+-include .env
+export
 
 # Build the application
 all: build test
@@ -67,25 +69,15 @@ swagger:
 # === Project Variables (UNCHANGED) ===
 migrationPath := "internal/database/migrations"
 
-# === LOCAL variable (UNCHANGED) ===
-dsn := danphe_price:Danphe_Pr!c3@tcp(localhost:3302)/pricing_db?parseTime=true&multiStatements=true
-LOCAL_COMPOSE := docker-compose.yml
-DB_COMPOSE := docker-compose.db.yml
-LOCAL_SERVER_NAME := pricing
-LOCAL_DB_NAME := centroid
-LOCAL_ENV_FILE = .env
-REDIS_COMPOSE := docker-compose.redis.yml
-REDIS_NAME := redis
-
 # =====================
 # == Docker Commands
 # =====================
 define compose_cmd
-docker compose --env-file $(LOCAL_ENV_FILE) -p $(LOCAL_SERVER_NAME) -f $(LOCAL_COMPOSE)
+docker compose --env-file .env -p $(SERVER_NAME) -f $(COMPOSE)
 endef
 
 define compose_redis_cmd
-docker compose --env-file $(LOCAL_ENV_FILE) -p $(REDIS_NAME) -f $(REDIS_COMPOSE)
+docker compose --env-file .env -p $(REDIS_NAME) -f $(REDIS_COMPOSE)
 endef
 
 # === Helper: Remove unused images (data-safe) ===
