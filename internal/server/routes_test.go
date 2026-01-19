@@ -1,13 +1,17 @@
 package server
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"testing"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 func TestHandler(t *testing.T) {
+	os.Setenv("APP_ENV", "test")
 	// Create a Fiber app for testing
 	app := fiber.New()
 	// Inject the Fiber app into the server
@@ -28,12 +32,23 @@ func TestHandler(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("expected status OK; got %v", resp.Status)
 	}
-	expected := "{\"message\":\"Hello World\"}"
+
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("error reading response body. Err: %v", err)
 	}
-	if expected != string(body) {
-		t.Errorf("expected response body to be %v; got %v", expected, string(body))
+
+	var result map[string]interface{}
+	if err := json.Unmarshal(body, &result); err != nil {
+		t.Fatalf("error unmarshalling response body. Err: %v", err)
+	}
+
+	// Validate the response content
+	if result["message"] != "Hello, From Pricing!!!" {
+		t.Errorf("expected message to be 'Hello, From Pricing!!!'; got '%v'", result["message"])
+	}
+
+	if result["env"] != "test" {
+		t.Errorf("expected env to be 'test'; got '%v'", result["env"])
 	}
 }
