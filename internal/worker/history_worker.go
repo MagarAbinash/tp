@@ -214,7 +214,7 @@ func (t *TickDataWorkerPool) writeToCSV(job TickDataJob) error {
 		fmt.Sprintf("%s", job.Bar.High.StringFixed(8)),
 		fmt.Sprintf("%s", job.Bar.Low.StringFixed(8)),
 		fmt.Sprintf("%s", job.Bar.Close.StringFixed(8)),
-		fmt.Sprintf("%s", job.Bar.Volume),
+		fmt.Sprintf("%d", job.Bar.Volume),
 		job.Timestamp.Format(time.RFC3339),
 	}
 
