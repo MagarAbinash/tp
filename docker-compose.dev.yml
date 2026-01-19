@@ -1,0 +1,22 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: prod
+    restart: unless-stopped
+    ports:
+      - "${PORT}:${PORT}"
+    env_file:
+      - .env
+    volumes:
+      - ./internal:/app/internal
+      - ./tmp:/app/tmp
+      - ./data:/app/data
+    networks:
+      - daafe
+
+networks:
+  daafe:
+    external: true
+    name: daafe_dev
