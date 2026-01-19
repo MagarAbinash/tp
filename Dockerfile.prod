@@ -10,4 +10,12 @@ COPY . .
 
 RUN go build -o /app/myapp ./cmd/api
 
+# Production stage
+FROM alpine:latest AS prod
+
+WORKDIR /app
+
+# Copy the binary from builder
+COPY --from=builder /app/myapp .
+
 CMD ["/app/myapp"]
