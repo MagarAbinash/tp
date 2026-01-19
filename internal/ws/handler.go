@@ -107,7 +107,7 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 		incoming.RoomID = symbol.Symbol
 
 		switch incoming.Event {
-		case "subscribe":
+		case "sub":
 			if incoming.RoomID != "" {
 				c.Subscribe(incoming.RoomID)
 				log.Printf("Client %s subscribed to %s", c.ID, incoming.RoomID)
@@ -115,7 +115,7 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 					go handlers.SubscribeFunc(incoming.RoomID)
 				}
 			}
-		case "unsubscribe":
+		case "unsub":
 			if incoming.RoomID != "" {
 				c.Unsubscribe(incoming.RoomID)
 				log.Printf("Client %s unsubscribed from %s", c.ID, incoming.RoomID)
