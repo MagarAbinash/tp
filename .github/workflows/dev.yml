@@ -55,7 +55,7 @@ jobs:
         run: |
           echo "📈 Pulling latest code and scaling containers..."
           ssh abinash@145.223.21.194 '
-            cd /home/abinash/forexvibe/dev/api/auth &&
+            cd /home/abinash/dev/api/daafe-pricing &&
             git pull origin dev &&
             make docker-restart
           '
