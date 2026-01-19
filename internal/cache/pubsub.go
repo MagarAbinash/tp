@@ -95,10 +95,10 @@ func (p *publisher) PublishTickDataToChannel(ctx context.Context, channel string
 	}
 
 	// Log the number of subscribers that received the message
-	subscribers := result.Val()
-	if subscribers > 0 {
-		log.Printf("[Publisher] Published tick data to %s (%d subscribers)", channel, subscribers)
-	}
+	// subscribers := result.Val()
+	// if subscribers > 0 {
+	// 	log.Printf("[Publisher] Published tick data to %s (%d subscribers)", channel, subscribers)
+	// }
 
 	return nil
 }
