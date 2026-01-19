@@ -23,5 +23,5 @@ volumes:
 
 networks:
   daafe:
-    external: true
     name: daafe_prod
+    driver: bridge
