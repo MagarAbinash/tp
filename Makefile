@@ -81,6 +81,10 @@ docker compose --env-file .env -p $(REDIS_NAME) -f $(REDIS_COMPOSE)
 endef
 
 # === Helper: Remove unused images (data-safe) ===
+network-create:
+	@docker network inspect daafe_dev >/dev/null 2>&1 || \
+	(echo "🌐 Creating shared network 'daafe_dev'..." && docker network create daafe_dev)
+
 docker-image-clean:
 	@echo "🧼 Removing unused Docker images..."
 	docker image prune -a -f
@@ -115,7 +119,7 @@ docker-stop:
 	$(compose_cmd) stop
 	$(compose_redis_cmd) stop
 
-docker-restart:
+docker-restart: network-create
 	@echo "🔁 Restarting: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
 	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
@@ -129,7 +133,7 @@ docker-restart:
 	$(compose_cmd) build --no-cache
 	$(compose_cmd) up -d --force-recreate
 
-docker-restart-logs:
+docker-restart-logs: network-create
 	@echo "🔁 Restarting with logs: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
 	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \

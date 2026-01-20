@@ -28,4 +28,4 @@ volumes:
 networks:
   daafe:
     name: daafe_dev
-    driver: bridge
+    external: true
