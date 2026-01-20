@@ -84,7 +84,6 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 // @license.name  Apache 2.0
 // @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
 
-// @host      localhost:8002
 // @BasePath  /
 
 // @securityDefinitions.apikey Bearer

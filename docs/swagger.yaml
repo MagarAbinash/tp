@@ -20,6 +20,8 @@ definitions:
         type: number
       min_lot:
         type: number
+      previous_closing:
+        type: number
       quote_currency:
         type: string
       symbol:
@@ -58,7 +60,6 @@ definitions:
       slippage:
         type: number
     type: object
-host: localhost:8002
 info:
   contact:
     email: support@centroid.com
@@ -233,8 +234,8 @@ paths:
         After connection, send JSON messages to subscribe/unsubscribe to symbols.
 
         **Message Format:**
-        Subscribe: `{"event": "subscribe", "room_id": "EURUSD"}`
-        Unsubscribe: `{"event": "unsubscribe", "room_id": "EURUSD"}`
+        Subscribe: `{"event": "subscribe", "room_id": "55"}`
+        Unsubscribe: `{"event": "unsubscribe", "room_id": "55"}`
 
         **Response Format:**
         Price updates are broadcast as JSON with bid/ask prices.

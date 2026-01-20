@@ -261,7 +261,7 @@ const docTemplate = `{
         },
         "/ws": {
             "get": {
-                "description": "Upgrades HTTP connection to WebSocket for real-time market data streaming.\nAfter connection, send JSON messages to subscribe/unsubscribe to symbols.\n\n**Message Format:**\nSubscribe: ` + "`" + `{\"event\": \"subscribe\", \"room_id\": \"EURUSD\"}` + "`" + `\nUnsubscribe: ` + "`" + `{\"event\": \"unsubscribe\", \"room_id\": \"EURUSD\"}` + "`" + `\n\n**Response Format:**\nPrice updates are broadcast as JSON with bid/ask prices.",
+                "description": "Upgrades HTTP connection to WebSocket for real-time market data streaming.\nAfter connection, send JSON messages to subscribe/unsubscribe to symbols.\n\n**Message Format:**\nSubscribe: ` + "`" + `{\"event\": \"subscribe\", \"room_id\": \"55\"}` + "`" + `\nUnsubscribe: ` + "`" + `{\"event\": \"unsubscribe\", \"room_id\": \"55\"}` + "`" + `\n\n**Response Format:**\nPrice updates are broadcast as JSON with bid/ask prices.",
                 "produces": [
                     "application/json"
                 ],
@@ -326,6 +326,9 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "min_lot": {
+                    "type": "number"
+                },
+                "previous_closing": {
                     "type": "number"
                 },
                 "quote_currency": {
@@ -400,7 +403,7 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "localhost:8002",
+	Host:             "",
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Centroid Pricing API",
