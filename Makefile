@@ -86,7 +86,7 @@ docker-image-clean:
 	docker image prune -a -f
 
 docker-build:
-	@echo "🔨 Building Docker image for local..."
+	@echo "🔨 Building Docker image..."
 	$(compose_cmd) build --no-cache
 
 docker-up-redis:
@@ -94,11 +94,11 @@ docker-up-redis:
 	$(compose_redis_cmd) up -d
 
 docker-up:
-	@echo "🚀 Starting local containers..."
+	@echo "🚀 Starting containers..."
 	$(compose_cmd) up -d
 
 docker-down:
-	@echo "🛑 Stopping local containers (data safe)..."
+	@echo "🛑 Stopping containers (data safe)..."
 	$(compose_cmd) down --remove-orphans
 
 docker-redis-down:
@@ -111,12 +111,12 @@ docker-reset:
 	$(compose_redis_cmd) down -v --remove-orphans
 
 docker-stop:
-	@echo "🧊 Stopping local containers..."
+	@echo "🧊 Stopping containers..."
 	$(compose_cmd) stop
 	$(compose_redis_cmd) stop
 
 docker-restart:
-	@echo "🔁 Restarting local: prune images, rebuild, preserve data..."
+	@echo "🔁 Restarting: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
 	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
 		echo "✅ Redis is already running. Skipping Redis restart."; \
@@ -150,7 +150,7 @@ docker-logs:
 
 # === Goose commands ===
 define goose_cmd
-GOOSE_DRIVER=mysql GOOSE_DBSTRING="$(dsn)" goose -dir=$(migrationPath)
+GOOSE_DRIVER=mysql GOOSE_DBSTRING="$(devdsn)" goose -dir=$(migrationPath)
 endef
 
 goose-create:
