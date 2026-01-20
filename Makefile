@@ -7,8 +7,6 @@ all: build test
 
 build:
 	@echo "Building..."
-	
-	
 	@go build -gcflags='all=-N -l' -o main cmd/api/main.go
 
 # Run the application
@@ -63,7 +61,7 @@ swagger:
 		fi; \
 	fi
 
-.PHONY: all build run test clean watch swagger docker-run docker-down itest
+.PHONY: all build run test clean watch swagger docker-run docker-down itest docker-restart-dev docker-down-dev
 
 
 # === Project Variables (UNCHANGED) ===
@@ -82,6 +80,7 @@ endef
 
 # === Helper: Remove unused images (data-safe) ===
 network-create:
+	@# NOTE: Host Mode does not strictly use this, but keeping it for legacy cleanup
 	@docker network inspect $(NETWORK_NAME) >/dev/null 2>&1 || \
 	(echo "🌐 Creating shared network '$(NETWORK_NAME)'..." && docker network create $(NETWORK_NAME))
 
@@ -155,6 +154,36 @@ docker-restart-logs: network-create
 
 docker-logs:
 	$(compose_cmd) logs -f
+
+# === NEW COMMANDS FOR DEV ===
+
+docker-restart-dev:
+	@echo "🔥 [DEV] Restarting Service (Host Mode)..."
+	# 1. Take down the app
+	$(compose_cmd) down --remove-orphans
+	# 2. Check Redis (Ensure it is running on Host)
+	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
+		echo "✅ Redis is running."; \
+	else \
+		echo "🚀 Redis not running. Starting..."; \
+		$(compose_redis_cmd) up -d; \
+	fi
+	# 3. Clean images to save space
+	$(MAKE) docker-image-clean
+	# 4. Build and Start App in Host Mode
+	$(compose_cmd) build --no-cache
+	$(compose_cmd) up -d --force-recreate
+	@echo "✅ App running on Port $(PORT)"
+	@echo "📋 Tailing logs..."
+	$(compose_cmd) logs -f
+
+docker-down-dev:
+	@echo "🛑 [DEV] Stopping Everything..."
+	$(compose_cmd) down --remove-orphans
+	$(compose_redis_cmd) down --remove-orphans
+	@echo "✅ All services stopped."
+
+# ===============================
 
 # === Goose commands ===
 define goose_cmd

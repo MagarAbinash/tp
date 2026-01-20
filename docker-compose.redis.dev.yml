@@ -2,30 +2,31 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis-dev
-    hostname: redis-dev
     restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD}
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
+
+    # 1. Enable Host Mode
+    network_mode: "host"
+
+    # 2. Bind Redis to the specific port defined in .env
+    command: redis-server --port ${REDIS_PORT:-6379} --requirepass ${REDIS_PASSWORD}
+
+    # 3. PORTS REMOVED (Host mode ignores them)
+    # ports:
+    #   - "${REDIS_PORT:-6379}:6379"
+
     volumes:
       - redis_data:/data
     env_file:
       - .env
-    networks:
-      daafe:
-        aliases:
-          - redis-dev
+
+    # 4. NETWORKS REMOVED
+
+    # 5. Updated Healthcheck to look at localhost on the correct port
     healthcheck:
-      test: [ "CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping" ]
+      test: [ "CMD", "redis-cli", "-p", "${REDIS_PORT:-6379}", "-a", "${REDIS_PASSWORD}", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
   redis_data:
-
-
-networks:
-  daafe:
-    name: daafe_dev
-    external: true
