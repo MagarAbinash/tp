@@ -174,8 +174,6 @@ docker-restart-dev:
 	$(compose_cmd) build --no-cache
 	$(compose_cmd) up -d --force-recreate
 	@echo "✅ App running on Port $(PORT)"
-	@echo "📋 Tailing logs..."
-	$(compose_cmd) logs -f
 
 docker-down-dev:
 	@echo "🛑 [DEV] Stopping Everything..."
