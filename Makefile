@@ -82,8 +82,12 @@ endef
 
 # === Helper: Remove unused images (data-safe) ===
 network-create:
-	@docker network inspect daafe_dev >/dev/null 2>&1 || \
-	(echo "🌐 Creating shared network 'daafe_dev'..." && docker network create daafe_dev)
+	@docker network inspect $(NETWORK_NAME) >/dev/null 2>&1 || \
+	(echo "🌐 Creating shared network '$(NETWORK_NAME)'..." && docker network create $(NETWORK_NAME))
+
+network-down:
+	@echo "🛑 Removing shared network '$(NETWORK_NAME)'..."
+	@docker network rm $(NETWORK_NAME) 2>/dev/null || echo "⚠️ Network '$(NETWORK_NAME)' does not exist or is in use."
 
 docker-image-clean:
 	@echo "🧼 Removing unused Docker images..."
@@ -154,7 +158,7 @@ docker-logs:
 
 # === Goose commands ===
 define goose_cmd
-GOOSE_DRIVER=mysql GOOSE_DBSTRING="$(devdsn)" goose -dir=$(migrationPath)
+GOOSE_DRIVER=mysql GOOSE_DBSTRING="$(dsn)" goose -dir=$(migrationPath)
 endef
 
 goose-create:

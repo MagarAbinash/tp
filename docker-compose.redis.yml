@@ -24,3 +24,4 @@ volumes:
 networks:
   centroid:
     name: centroid_network
+    external: true
