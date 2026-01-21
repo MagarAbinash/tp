@@ -121,14 +121,8 @@ func main() {
 	// Start Hub
 	go hub.Run()
 
-	// Create subscription handlers
-	handlers := &ws.SubscriptionHandlers{
-		SubscribeFunc:   fixApp.SubscribeToMarketData,
-		UnsubscribeFunc: fixApp.UnsubscribeFromMarketData,
-	}
-
 	// Register routes with handlers
-	fiberServer.RegisterFiberRoutes(hub, handlers)
+	fiberServer.RegisterFiberRoutes(hub)
 
 	// Set WSHub in fixApp
 	fixApp.WSHub = hub
@@ -151,6 +145,7 @@ func main() {
 			log.Fatalf("Failed to start FIX session: %v", err)
 		}
 		log.Println("FIX session started successfully")
+		// Note: Symbol subscriptions are now handled automatically in OnLogon callback
 	case <-time.After(FixStartTimeout):
 		log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 	}

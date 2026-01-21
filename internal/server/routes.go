@@ -11,8 +11,8 @@ import (
 	"github.com/gofiber/contrib/websocket"
 )
 
-func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.SubscriptionHandlers) {
-	// Apply CORS middleware
+func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
+	// Apply CORS middleware``
 	s.App.Use(cors.New(cors.Config{
 		AllowOrigins:     "*",
 		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS,PATCH",
@@ -30,7 +30,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub, handlers *ws.Subscription
 	s.App.Get("/health/cache", s.CacheHealthHandler)
 
 	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
-	s.App.Get("/ws", websocket.New(ws.ServeWS(hub, handlers)))
+	s.App.Get("/ws", websocket.New(ws.ServeWS(hub)))
 
 	// protected := s.App.Group("/api", middleware.AuthMiddleware())
 	protected := s.App.Group("/api")

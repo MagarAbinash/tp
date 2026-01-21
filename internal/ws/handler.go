@@ -10,11 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type SubscriptionHandlers struct {
-	SubscribeFunc   func(symbol string)
-	UnsubscribeFunc func(symbol string)
-}
-
 // ServeWS godoc
 // @Summary      WebSocket Connection for Market Data
 // @Description  Upgrades HTTP connection to WebSocket for real-time market data streaming.
@@ -32,7 +27,7 @@ type SubscriptionHandlers struct {
 // @Success      101  {string}  string  "Switching Protocols - WebSocket connection established"
 // @Failure      400  {object}  map[string]string  "Bad Request"
 // @Router       /ws [get]
-func ServeWS(hub *Hub, handlers *SubscriptionHandlers) func(*websocket.Conn) {
+func ServeWS(hub *Hub) func(*websocket.Conn) {
 	return func(conn *websocket.Conn) {
 		// Extract account_id from query params
 		accountIDStr := conn.Query("account_id", "0")
@@ -61,11 +56,11 @@ func ServeWS(hub *Hub, handlers *SubscriptionHandlers) func(*websocket.Conn) {
 		}
 
 		go client.writePump()
-		client.readPump(hub, handlers)
+		client.readPump(hub)
 	}
 }
 
-func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
+func (c *Client) readPump(hub *Hub) {
 	defer func() {
 		select {
 		case hub.Unregister <- c:
@@ -111,17 +106,11 @@ func (c *Client) readPump(hub *Hub, handlers *SubscriptionHandlers) {
 			if incoming.RoomID != "" {
 				c.Subscribe(incoming.RoomID)
 				log.Printf("Client %s subscribed to %s", c.ID, incoming.RoomID)
-				if handlers != nil && handlers.SubscribeFunc != nil {
-					go handlers.SubscribeFunc(incoming.RoomID)
-				}
 			}
 		case "unsub":
 			if incoming.RoomID != "" {
 				c.Unsubscribe(incoming.RoomID)
 				log.Printf("Client %s unsubscribed from %s", c.ID, incoming.RoomID)
-				if handlers != nil && handlers.UnsubscribeFunc != nil {
-					handlers.UnsubscribeFunc(incoming.RoomID)
-				}
 			}
 		case "message":
 			roomID := incoming.RoomID
