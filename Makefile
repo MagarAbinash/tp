@@ -64,9 +64,6 @@ swagger:
 .PHONY: all build run test clean watch swagger docker-run docker-down itest docker-restart-dev docker-down-dev
 
 
-# === Project Variables (UNCHANGED) ===
-migrationPath := "internal/database/migrations"
-
 # =====================
 # == Docker Commands
 # =====================
