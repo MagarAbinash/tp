@@ -204,6 +204,65 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/symbols/{symbol_id}/history": {
+            "post": {
+                "description": "Returns historical minute bar data for a specific symbol",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "symbols"
+                ],
+                "summary": "Get minute bars history",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Symbol ID",
+                        "name": "symbol_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Request parameters",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.RequestBar"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.MinuteBarResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "description": "Returns the health status of the database connection",
@@ -298,6 +357,72 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "models.MinuteBarResponse": {
+            "type": "object",
+            "properties": {
+                "bars": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ResponseBar"
+                    }
+                },
+                "end_time_used": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "t": {
+                    "type": "string"
+                },
+                "tf": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.RequestBar": {
+            "type": "object",
+            "properties": {
+                "end_time": {
+                    "type": "string"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "symbol_id": {
+                    "type": "integer"
+                },
+                "tf": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ResponseBar": {
+            "type": "object",
+            "properties": {
+                "c": {
+                    "type": "number"
+                },
+                "h": {
+                    "type": "number"
+                },
+                "l": {
+                    "type": "number"
+                },
+                "o": {
+                    "type": "number"
+                },
+                "t": {
+                    "type": "string"
+                },
+                "v": {
+                    "type": "number"
+                }
+            }
+        },
         "models.Symbol": {
             "type": "object",
             "properties": {

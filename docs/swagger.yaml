@@ -1,5 +1,48 @@
 basePath: /
 definitions:
+  models.MinuteBarResponse:
+    properties:
+      bars:
+        items:
+          $ref: '#/definitions/models.ResponseBar'
+        type: array
+      end_time_used:
+        type: string
+      id:
+        type: integer
+      limit:
+        type: integer
+      t:
+        type: string
+      tf:
+        type: string
+    type: object
+  models.RequestBar:
+    properties:
+      end_time:
+        type: string
+      limit:
+        type: integer
+      symbol_id:
+        type: integer
+      tf:
+        type: string
+    type: object
+  models.ResponseBar:
+    properties:
+      c:
+        type: number
+      h:
+        type: number
+      l:
+        type: number
+      o:
+        type: number
+      t:
+        type: string
+      v:
+        type: number
+    type: object
   models.Symbol:
     properties:
       archived_at:
@@ -189,6 +232,45 @@ paths:
               type: string
             type: object
       summary: Get symbol by ID
+      tags:
+      - symbols
+  /api/symbols/{symbol_id}/history:
+    post:
+      consumes:
+      - application/json
+      description: Returns historical minute bar data for a specific symbol
+      parameters:
+      - description: Symbol ID
+        in: path
+        name: symbol_id
+        required: true
+        type: integer
+      - description: Request parameters
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.RequestBar'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.MinuteBarResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get minute bars history
       tags:
       - symbols
   /health:

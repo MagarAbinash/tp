@@ -23,12 +23,27 @@ type MinuteBar struct {
 	LastUpdated time.Time       `json:"last_updated"`
 }
 
+type RequestBar struct {
+	Limit     int       `json:"limit"`
+	SymbolID  int       `json:"symbol_id"`
+	TimeFrame string    `json:"tf"`
+	EndTime   time.Time `json:"end_time"`
+}
+
+type ResponseBar struct {
+	Close     decimal.Decimal `json:"c"`
+	High      decimal.Decimal `json:"h"`
+	Low       decimal.Decimal `json:"l"`
+	Open      decimal.Decimal `json:"o"`
+	Timestamp time.Time       `json:"t"`
+	Volume    decimal.Decimal `json:"v"`
+}
+
 type MinuteBarResponse struct {
-	SymbolID  int             `db:"symbol_id" json:"symbol_id"`
-	Timestamp time.Time       `db:"timestamp" json:"timestamp"`
-	Open      decimal.Decimal `db:"open_bid" json:"open"`
-	High      decimal.Decimal `db:"high_bid" json:"high"`
-	Low       decimal.Decimal `db:"low_bid" json:"low"`
-	Close     decimal.Decimal `db:"close_bid" json:"close"`
-	Volume    decimal.Decimal `db:"volume" json:"volume"`
+	Bars        []ResponseBar `json:"bars"`
+	SymbolID    int           `json:"id"`
+	EndTimeUsed time.Time     `json:"end_time_used"`
+	Limit       int           `json:"limit"`
+	StartTime   time.Time     `json:"t"`
+	TimeFrame   string        `json:"tf"`
 }

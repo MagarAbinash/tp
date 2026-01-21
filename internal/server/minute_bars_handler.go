@@ -1,0 +1,34 @@
+package server
+
+import (
+	"centroid-pricing/internal/models"
+	utils "centroid-pricing/internal/utility"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// GetMinuteBarsHistory godoc
+// @Summary      Get minute bars history
+// @Description  Returns historical minute bar data for a specific symbol
+// @Tags         symbols
+// @Accept       json
+// @Produce      json
+// @Param        symbol_id  path      int                true  "Symbol ID"
+// @Param        request    body      models.RequestBar  true  "Request parameters"
+// @Success      200        {object}  models.MinuteBarResponse
+// @Failure      400        {object}  map[string]string
+// @Failure      500        {object}  map[string]string
+// @Router       /api/symbols/{symbol_id}/history [post]
+func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
+	var req models.RequestBar
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	bars, err := s.DB.GetLatestMinuteBars(req.SymbolID, req.EndTime, req.Limit, req.TimeFrame)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	return c.JSON(bars)
+}

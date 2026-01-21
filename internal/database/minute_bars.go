@@ -125,9 +125,9 @@ func (s *service) GetMinuteBars(ctx context.Context, symbolID int, start, end ti
 }
 
 // GetLatestMinuteBars retrieves the latest N bars per symbol
-func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int) ([]models.MinuteBarResponse, error) {
+func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int, tf string) (*models.MinuteBarResponse, error) {
 	const q = `
-		SELECT symbol_id, timestamp, open_bid, high_bid, low_bid, close_bid, volume
+		SELECT timestamp, open_bid, high_bid, low_bid, close_bid, volume
 		FROM minute_bars
 		WHERE symbol_id = ?
 		  AND timestamp < ?
@@ -141,11 +141,10 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int)
 	}
 	defer rows.Close()
 
-	var bars []models.MinuteBarResponse
+	var bars models.MinuteBarResponse
 	for rows.Next() {
-		var bar models.MinuteBarResponse
+		var bar models.ResponseBar
 		if err := rows.Scan(
-			&bar.SymbolID,
 			&bar.Timestamp,
 			&bar.Open,
 			&bar.High,
@@ -155,19 +154,25 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int)
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
-		bars = append(bars, bar)
+		bars.Bars = append(bars.Bars, bar)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	// reverse to chronological order (oldest → newest)
-	for i, j := 0, len(bars)-1; i < j; i, j = i+1, j-1 {
-		bars[i], bars[j] = bars[j], bars[i]
+	length := len(bars.Bars)
+	if length == 0 {
+		return nil, nil
 	}
 
-	return bars, nil
+	bars.SymbolID = symbolID
+	bars.Limit = limit
+	bars.StartTime = before
+	bars.EndTimeUsed = bars.Bars[length-1].Timestamp
+	bars.TimeFrame = tf
+
+	return &bars, nil
 }
 
 func (s *service) GetLastMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error) {
