@@ -168,8 +168,8 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 
 	bars.SymbolID = symbolID
 	bars.Limit = limit
-	bars.StartTime = before
-	bars.EndTimeUsed = bars.Bars[length-1].Timestamp
+	bars.LastBarTime = bars.Bars[length-1].Timestamp
+	bars.EndTimeUsed = before
 	bars.TimeFrame = tf
 
 	return &bars, nil

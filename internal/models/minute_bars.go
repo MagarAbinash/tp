@@ -44,6 +44,6 @@ type MinuteBarResponse struct {
 	SymbolID    int           `json:"id"`
 	EndTimeUsed time.Time     `json:"end_time_used"`
 	Limit       int           `json:"limit"`
-	StartTime   time.Time     `json:"t"`
+	LastBarTime time.Time     `json:"t"`
 	TimeFrame   string        `json:"tf"`
 }
