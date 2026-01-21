@@ -59,7 +59,7 @@ jobs:
           ssh abinash@145.223.21.194 '
             cd /home/abinash/dev/api/daafe-pricing &&
             git pull origin dev &&
-            make docker-restart-dev
+            make docker-restart
           '
 
       # --- Clean up old Docker containers ---

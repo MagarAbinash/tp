@@ -101,7 +101,7 @@ docker-up:
 	@echo "🚀 Starting containers..."
 	$(compose_cmd) up -d
 
-docker-down:
+docker-down-local:
 	@echo "🛑 Stopping containers (data safe)..."
 	$(compose_cmd) down --remove-orphans
 
@@ -119,22 +119,8 @@ docker-stop:
 	$(compose_cmd) stop
 	$(compose_redis_cmd) stop
 
-docker-restart: network-create
+docker-restart-local: network-create
 	@echo "🔁 Restarting: prune images, rebuild, preserve data..."
-	$(compose_cmd) down --remove-orphans
-	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
-		echo "✅ Redis is already running. Skipping Redis restart."; \
-	else \
-		echo "🚀 Redis not running. Starting..."; \
-		$(compose_redis_cmd) down --remove-orphans; \
-		$(compose_redis_cmd) up -d; \
-	fi
-	$(MAKE) docker-image-clean
-	$(compose_cmd) build --no-cache
-	$(compose_cmd) up -d --force-recreate
-
-docker-restart-logs: network-create
-	@echo "🔁 Restarting with logs: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
 	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
 		echo "✅ Redis is already running. Skipping Redis restart."; \
@@ -154,7 +140,7 @@ docker-logs:
 
 # === NEW COMMANDS FOR DEV ===
 
-docker-restart-dev:
+docker-restart:
 	@echo "🔥 [DEV] Restarting Service (Host Mode)..."
 	# 1. Take down the app
 	$(compose_cmd) down --remove-orphans
@@ -172,7 +158,7 @@ docker-restart-dev:
 	$(compose_cmd) up -d --force-recreate
 	@echo "✅ App running on Port $(PORT)"
 
-docker-down-dev:
+docker-down:
 	@echo "🛑 [DEV] Stopping Everything..."
 	$(compose_cmd) down --remove-orphans
 	$(compose_redis_cmd) down --remove-orphans
