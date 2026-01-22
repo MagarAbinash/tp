@@ -1,6 +1,7 @@
 package server
 
 import (
+	"centroid-pricing/internal/server/middleware"
 	"centroid-pricing/internal/ws"
 	"os"
 
@@ -21,6 +22,13 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 		MaxAge:           300,
 	}))
 
+	// Roles and Self Account middleware
+	// Needed for the symbol data updates for params
+	// var (
+	// 	adminOnly = middleware.RoleMiddleware("admin", "super admin")
+	// 	internal  = middleware.InternalOnly()
+	// )
+
 	// Swagger documentation route
 	s.App.Get("/swagger/*", swagger.HandlerDefault)
 
@@ -29,11 +37,11 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	s.App.Get("/health", s.HealthHandler)
 	s.App.Get("/health/cache", s.CacheHealthHandler)
 
-	//protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
-	s.App.Get("/ws", websocket.New(ws.ServeWS(hub)))
+	protectedWS := s.App.Group("/ws", middleware.WebSocketAuthMiddleware())
+	protectedWS.Get("/", websocket.New(ws.ServeWS(hub)))
 
-	// protected := s.App.Group("/api", middleware.AuthMiddleware())
 	protected := s.App.Group("/api")
+	protected.Use(middleware.APIAuthMiddleware())
 
 	// Symbol Category Routes
 	protected.Get("/symbol-categories", s.GetSymbolCategories)
@@ -45,7 +53,6 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 
 	// Minute Bar Routes
 	protected.Post("/symbols/:symbol_id/history", s.GetMinuteBarsHistory)
-
 }
 
 // HelloWorldHandler godoc
