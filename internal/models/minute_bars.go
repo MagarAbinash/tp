@@ -1,6 +1,7 @@
 package models
 
 import (
+	"errors"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -46,4 +47,20 @@ type MinuteBarResponse struct {
 	Limit       int           `json:"limit"`
 	LastBarTime time.Time     `json:"t"`
 	TimeFrame   string        `json:"tf"`
+}
+
+func (m *RequestBar) Validate() error {
+	if m.Limit <= 0 {
+		m.Limit = 100
+	}
+	if m.SymbolID <= 0 {
+		return errors.New("symbol_id must be greater than 0")
+	}
+	if m.TimeFrame == "" {
+		m.TimeFrame = "1m"
+	}
+	if m.EndTime.IsZero() {
+		m.EndTime = time.Now()
+	}
+	return nil
 }

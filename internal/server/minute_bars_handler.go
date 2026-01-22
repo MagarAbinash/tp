@@ -25,6 +25,10 @@ func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
 		return utils.BodyParserError(c, err)
 	}
 
+	if err := req.Validate(); err != nil {
+		return utils.ValidationError(c, err)
+	}
+
 	bars, err := s.DB.GetLatestMinuteBars(req.SymbolID, req.EndTime, req.Limit, req.TimeFrame)
 	if err != nil {
 		return utils.DBError(c, err)
