@@ -140,8 +140,8 @@ docker-logs:
 
 # === NEW COMMANDS FOR DEV ===
 
-docker-restart:
-	@echo "🔥 [DEV] Restarting Service (Host Mode)..."
+docker-restart: network-create
+	@echo "🔥 [$(APP_ENV)] Restarting Service (Host Mode)..."
 	# 1. Take down the app
 	$(compose_cmd) down --remove-orphans
 	# 2. Check Redis (Ensure it is running on Host)
@@ -159,7 +159,7 @@ docker-restart:
 	@echo "✅ App running on Port $(PORT)"
 
 docker-down:
-	@echo "🛑 [DEV] Stopping Everything..."
+	@echo "🛑 [$(APP_ENV)] Stopping Everything..."
 	$(compose_cmd) down --remove-orphans
 	$(compose_redis_cmd) down --remove-orphans
 	@echo "✅ All services stopped."

@@ -6,20 +6,18 @@ services:
       target: prod
     container_name: pricing_app_dev # Good practice to name it
     restart: unless-stopped
-
-    # 1. Enable Host Mode
-    network_mode: "host"
-
-    # 2. PORTS REMOVED (App uses internal port directly)
-    # ports:
-    #   - "${PORT}:${PORT}"
-
+    ports:
+      - "8002:${PORT}"
     env_file:
       - .env
     volumes:
       - ./internal:/app/internal
       - ./tmp:/app/tmp
       - ./data:/app/data
-    # 3. NETWORKS REMOVED
+    networks:
+      - daafe_dev
 
-    # NETWORKS SECTION REMOVED COMPLETELY
+networks:
+  daafe_dev:
+    external: true
+    name: daafe_dev
