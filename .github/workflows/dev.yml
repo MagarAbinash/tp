@@ -48,7 +48,7 @@ jobs:
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
-          echo "Host 145.223.21.194
+          echo "Host 68.178.170.153
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null" >> ~/.ssh/config
 
@@ -56,7 +56,7 @@ jobs:
       - name: Deploy Docker Containers with Makefile
         run: |
           echo "📈 Pulling latest code and scaling containers..."
-          ssh abinash@145.223.21.194 '
+          ssh abinash@68.178.170.153 '
             cd /home/abinash/dev/api/daafe-pricing &&
             git pull origin dev &&
             make docker-restart
@@ -65,4 +65,4 @@ jobs:
       # --- Clean up old Docker containers ---
       - name: Clean up old Docker containers
         run: |
-          ssh abinash@145.223.21.194 'docker container prune -f'
+          ssh abinash@68.178.170.153 'docker container prune -f'

@@ -86,6 +86,9 @@ func (a *PricingApplication) OnLogout(sessionID quickfix.SessionID) {
 	defer a.mu.Unlock()
 
 	a.loggedOn = false
+
+	// Clear subscription tracking so symbols get re-subscribed on reconnect
+	ClearSubscribedSymbols()
 }
 
 func (a *PricingApplication) ToAdmin(msg *quickfix.Message, sessionID quickfix.SessionID) {

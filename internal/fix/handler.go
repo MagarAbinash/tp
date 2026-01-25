@@ -30,6 +30,15 @@ var (
 	debounceTimers    = make(map[string]*time.Timer)
 )
 
+// ClearSubscribedSymbols clears all tracked subscriptions.
+// This should be called on session logout so that symbols get re-subscribed on reconnect.
+func ClearSubscribedSymbols() {
+	subMu.Lock()
+	defer subMu.Unlock()
+	subscribedSymbols = make(map[string]bool)
+	log.Println("[Subscribe] Cleared all subscription tracking")
+}
+
 // HandleMarketData parses and broadcasts market data updates using TickDataEnriched model
 func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	var symbolField field.SymbolField
