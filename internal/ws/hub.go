@@ -3,6 +3,7 @@ package ws
 import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/models"
+	"centroid-pricing/internal/params"
 	"context"
 	"encoding/json"
 	"log"
@@ -64,13 +65,14 @@ func (h *Hub) HasSubscribers(symbol string) bool {
 }
 
 type Hub struct {
-	Clients      map[string]*Client
-	clientMu     sync.RWMutex
-	Register     chan *Client
-	Unregister   chan *Client
-	Broadcast    chan Message
-	Done         chan struct{}
-	CacheService cache.Service
+	Clients        map[string]*Client
+	clientMu       sync.RWMutex
+	Register       chan *Client
+	Unregister     chan *Client
+	Broadcast      chan Message
+	Done           chan struct{}
+	CacheService   cache.Service   // For symbol lookups
+	ParamsResolver params.Resolver // For resolved account params (cache + API fallback)
 }
 
 type Message struct {
@@ -78,14 +80,15 @@ type Message struct {
 	Data   []byte
 }
 
-func NewHub(cacheService cache.Service) *Hub {
+func NewHub(cacheService cache.Service, paramsResolver params.Resolver) *Hub {
 	return &Hub{
-		Clients:      make(map[string]*Client),
-		Register:     make(chan *Client),
-		Unregister:   make(chan *Client),
-		Broadcast:    make(chan Message),
-		Done:         make(chan struct{}, 1),
-		CacheService: cacheService,
+		Clients:        make(map[string]*Client),
+		Register:       make(chan *Client),
+		Unregister:     make(chan *Client),
+		Broadcast:      make(chan Message),
+		Done:           make(chan struct{}, 1),
+		CacheService:   cacheService,
+		ParamsResolver: paramsResolver,
 	}
 }
 
@@ -132,7 +135,7 @@ func (h *Hub) Run() {
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
 					ctx := context.Background()
-					params := h.CacheService.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
+					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
 					// Apply per-client price adjustments
 					adjustedTick := AdjustPrice(baseTick, params)
 					adjustedData, err := json.Marshal(adjustedTick)

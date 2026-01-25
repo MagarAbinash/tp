@@ -3,6 +3,7 @@ package main
 import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/fix"
+	"centroid-pricing/internal/params"
 	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
 	"centroid-pricing/internal/service"
@@ -104,7 +105,11 @@ func main() {
 	// Initialize components
 	fixApp = fix.NewFixApp()
 	fiberServer := server.New()
-	hub = ws.NewHub(fiberServer.Cache)
+
+	// Create params resolver with cache-first, API-fallback logic
+	paramsClient := params.NewClient()
+	paramsResolver := params.NewResolver(fiberServer.Cache, paramsClient)
+	hub = ws.NewHub(fiberServer.Cache, paramsResolver)
 
 	// Pre-populate cache with symbols and categories from database
 	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
