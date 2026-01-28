@@ -7,6 +7,7 @@ import (
 	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
 	"centroid-pricing/internal/service"
+	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -92,6 +93,12 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 // @name Authorization
 // @description Type "Bearer" followed by a space and JWT token.
 func main() {
+	// Initialize file logger for error logging
+	if err := utils.InitLogger("./tmp/server", "log.output"); err != nil {
+		log.Printf("Warning: Failed to initialize file logger: %v", err)
+	}
+	defer utils.CloseLogger()
+
 	// Parse PORT with proper error handling
 	portStr := os.Getenv("PORT")
 	if portStr == "" {
