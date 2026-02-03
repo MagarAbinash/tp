@@ -8,11 +8,12 @@ import (
 )
 
 const (
-	symbolByNameKeyPrefix = "symbol:name:"          // symbol:name:XAUUSD → full Symbol JSON
-	symbolByIDKeyPrefix   = "symbol:id:"            // symbol:id:1 → full Symbol JSON
-	symbolsAllKey         = "symbols:all"           // symbols:all → []Symbol JSON array
-	categoryByIDKeyPrefix = "symbol_category:id:"   // symbol_category:id:1 → full SymbolCategory JSON
-	categoriesAllKey      = "symbol_categories:all" // symbol_categories:all → []SymbolCategory JSON array
+	symbolByNameKeyPrefix      = "symbol:name:"          // symbol:name:XAUUSD → full Symbol JSON
+	symbolByIDKeyPrefix        = "symbol:id:"            // symbol:id:1 → full Symbol JSON
+	symbolsByCategoryKeyPrefix = "symbols:category:"     // symbols:category:1 → []Symbol JSON array for category
+	symbolsAllKey              = "symbols:all"           // symbols:all → []Symbol JSON array
+	categoryByIDKeyPrefix      = "symbol_category:id:"   // symbol_category:id:1 → full SymbolCategory JSON
+	categoriesAllKey           = "symbol_categories:all" // symbol_categories:all → []SymbolCategory JSON array
 )
 
 // ============================================
@@ -68,16 +69,44 @@ func (s *service) DeleteSymbol(ctx context.Context, name string, id int) error {
 	return nil
 }
 
-// SetAllSymbols caches the entire symbols array + individual symbols (never expires)
+// SetAllSymbols caches the entire symbols array + individual symbols + symbols by category (never expires)
 func (s *service) SetAllSymbols(ctx context.Context, symbols []models.Symbol) error {
 	if err := s.Set(ctx, symbolsAllKey, symbols, 0); err != nil {
 		return fmt.Errorf("failed to cache all symbols: %w", err)
 	}
-	// Also cache individual symbols for name/ID lookups
+
+	// Group symbols by category
+	categoryMap := make(map[int][]models.Symbol)
 	for _, symbol := range symbols {
 		_ = s.SetSymbol(ctx, symbol)
+		categoryMap[symbol.CategoryID] = append(categoryMap[symbol.CategoryID], symbol)
+	}
+
+	// Cache symbols by category
+	for categoryID, categorySymbols := range categoryMap {
+		_ = s.SetSymbolsByCategory(ctx, categoryID, categorySymbols)
+	}
+
+	return nil
+}
+
+// SetSymbolsByCategory stores symbols for a specific category (never expires)
+func (s *service) SetSymbolsByCategory(ctx context.Context, categoryID int, symbols []models.Symbol) error {
+	key := symbolsByCategoryKeyPrefix + strconv.Itoa(categoryID)
+	if err := s.Set(ctx, key, symbols, 0); err != nil {
+		return fmt.Errorf("failed to cache symbols for category %d: %w", categoryID, err)
 	}
 	return nil
+}
+
+// GetSymbolsByCategoryID retrieves all symbols for a given category ID
+func (s *service) GetSymbolsByCategoryID(ctx context.Context, categoryID int) []models.Symbol {
+	key := symbolsByCategoryKeyPrefix + strconv.Itoa(categoryID)
+	var symbols []models.Symbol
+	if err := s.GetJSON(ctx, key, &symbols); err != nil {
+		return nil
+	}
+	return symbols
 }
 
 // GetAllSymbols retrieves the cached symbols array
