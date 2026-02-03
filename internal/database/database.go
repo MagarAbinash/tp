@@ -31,6 +31,7 @@ type Service interface {
 	// Symbols
 	GetSymbols() ([]models.Symbol, error)
 	GetSymbolByID(id int) (models.Symbol, error)
+	GetCategorySymbols(categoryID int) ([]models.Symbol, error)
 
 	// Minute Bars
 	CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error)

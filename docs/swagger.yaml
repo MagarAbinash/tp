@@ -273,6 +273,37 @@ paths:
       summary: Get minute bars history
       tags:
       - symbols
+  /api/symbols/category/{category_id}:
+    get:
+      description: Returns all symbols in a specific category
+      parameters:
+      - description: Category ID
+        in: path
+        name: category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Symbol'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get symbols by category ID
+      tags:
+      - symbols
   /health:
     get:
       description: Returns the health status of the database connection

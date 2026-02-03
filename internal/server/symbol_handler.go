@@ -74,3 +74,28 @@ func (s *FiberServer) GetSymbolByID(c *fiber.Ctx) error {
 
 // Ensure models package is imported for swagger
 var _ models.Symbol
+
+// GetCategorySymbols godoc
+// @Summary      Get symbols by category ID
+// @Description  Returns all symbols in a specific category
+// @Tags         symbols
+// @Produce      json
+// @Param        category_id  path      int  true  "Category ID"
+// @Success      200        {object}  models.Symbol
+// @Failure      400        {object}  map[string]string
+// @Failure      500        {object}  map[string]string
+// @Router       /api/symbols/category/{category_id} [get]
+func (s *FiberServer) GetCategorySymbols(c *fiber.Ctx) error {
+	categoryID, err := utils.ParseIntParam(c, "category_id")
+	if err != nil {
+		return utils.PathParamError(c, err)
+	}
+
+	// Cache miss - fetch from DB
+	res, err := s.DB.GetCategorySymbols(categoryID)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	return c.JSON(res)
+}

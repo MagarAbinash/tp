@@ -105,3 +105,40 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	symbol.SymbolID = symbol.ID
 	return symbol, nil
 }
+
+func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
+	var res []models.Symbol
+
+	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
+	LEFT JOIN ( 
+		SELECT close_bid, symbol_id from minute_bars 
+		WHERE timestamp < ? 
+		ORDER BY timestamp 
+		DESC LIMIT 1
+	) mb on s.id = mb.symbol_id
+	WHERE s.category_id = ?`
+
+	// Use today's date at 4:00 AM UTC
+	now := time.Now().UTC()
+	today4AM := time.Date(now.Year(), now.Month(), now.Day(), 4, 0, 0, 0, time.UTC)
+	rows, err := s.db.Query(query, today4AM, categoryID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var symbol models.Symbol
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
+			&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
+			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
+			return nil, err
+		}
+		symbol.SymbolID = symbol.ID
+		res = append(res, symbol)
+	}
+	return res, nil
+}

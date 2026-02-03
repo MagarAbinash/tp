@@ -50,6 +50,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	// Symbol Routes
 	protected.Get("/symbols", s.GetSymbols)
 	protected.Get("/symbols/:symbol_id", s.GetSymbolByID)
+	protected.Get("/symbols/category/:category_id", s.GetCategorySymbols)
 
 	// Minute Bar Routes
 	protected.Post("/symbols/:symbol_id/history", s.GetMinuteBarsHistory)
