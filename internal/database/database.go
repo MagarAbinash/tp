@@ -38,7 +38,7 @@ type Service interface {
 	GetMinuteBar(ctx context.Context, symbolID int, timestamp time.Time) (*models.MinuteBar, error)
 	GetMinuteBars(ctx context.Context, symbolID int, start, end time.Time) ([]*models.MinuteBar, error)
 	GetLatestMinuteBars(symbolID int, before time.Time, limit int, tf string) (*models.MinuteBarResponse, error)
-	GetLastMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error)
+	GetLastMinuteBar(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error)
 }
 
 type service struct {

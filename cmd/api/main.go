@@ -118,6 +118,8 @@ func main() {
 	paramsResolver := params.NewResolver(fiberServer.Cache, paramsClient)
 	hub = ws.NewHub(fiberServer.Cache, paramsResolver)
 
+	ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+
 	// Pre-populate cache with symbols and categories from database
 	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
 

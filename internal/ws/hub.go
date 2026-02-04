@@ -16,6 +16,10 @@ const (
 	ClientSendBufferSize = 10000
 )
 
+var (
+	GetLastMinuteBar func(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error)
+)
+
 type WSMessage struct {
 	Event     string `json:"a"`
 	RoomID    string `json:"id"`
@@ -29,6 +33,7 @@ type Client struct {
 	Send            chan []byte
 	subscriptionsMu sync.RWMutex
 	Subscriptions   map[string]bool // rooms subscribed to
+	TimeFrame       string
 }
 
 func (c *Client) Subscribe(roomID string) {
@@ -136,6 +141,14 @@ func (h *Hub) Run() {
 				if client.IsSubscribed(message.RoomID) {
 					ctx := context.Background()
 					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
+					bar, err := GetLastMinuteBar(context.Background(), baseTick.ID, client.TimeFrame)
+					if err == nil && bar != nil {
+						baseTick.Bar.Open = bar.OpenBid
+						baseTick.Bar.High = bar.HighBid
+						baseTick.Bar.Low = bar.LowBid
+						baseTick.Bar.Close = bar.CloseBid
+					}
+
 					// Apply per-client price adjustments
 					adjustedTick := AdjustPrice(baseTick, params)
 					adjustedData, err := json.Marshal(adjustedTick)

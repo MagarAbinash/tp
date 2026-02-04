@@ -110,17 +110,6 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	// 	tickData.Spread = tickData.Ask.Sub(tickData.Bid)
 	// }
 
-	if a.DB != nil {
-		db := *a.DB
-		bar, err := db.GetLastMinuteBar(context.Background(), tickData.ID)
-		if err == nil && bar != nil {
-			tickData.Bar.Open = bar.OpenBid
-			tickData.Bar.High = bar.HighBid
-			tickData.Bar.Low = bar.LowBid
-			tickData.Bar.Close = bar.CloseBid
-		}
-	}
-
 	// Note: High and Low would need historical tracking which is outside the scope of this handler
 	// They remain zero unless populated from elsewhere
 

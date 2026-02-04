@@ -105,6 +105,7 @@ func (c *Client) readPump(hub *Hub) {
 		case "sub":
 			if incoming.RoomID != "" {
 				c.Subscribe(incoming.RoomID)
+				c.TimeFrame = incoming.TimeFrame
 				log.Printf("Client %s subscribed to %s", c.ID, incoming.RoomID)
 			}
 		case "unsub":

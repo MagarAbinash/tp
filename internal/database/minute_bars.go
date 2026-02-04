@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 func (s *service) CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error) {
@@ -175,7 +177,61 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 	return &bars, nil
 }
 
-func (s *service) GetLastMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error) {
+func (s *service) GetLastMinuteBar(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error) {
+	// Parse the timeframe to determine how many minutes of data to aggregate
+	minuteCount, err := parseTimeframeToMinutes(timeframe)
+	if err != nil {
+		return nil, fmt.Errorf("invalid timeframe: %w", err)
+	}
+
+	// For 1-minute bars, fetch a single bar
+	if minuteCount == 1 {
+		return s.getLastSingleMinuteBar(ctx, symbolID)
+	}
+
+	// For larger timeframes, fetch multiple bars and aggregate them
+	return s.getAggregatedBar(ctx, symbolID, minuteCount)
+}
+
+// parseTimeframeToMinutes parses timeframe strings like "1m", "5m", "1h", "1d", "1w", "1M", "1y"
+// and returns the equivalent number of minutes
+func parseTimeframeToMinutes(timeframe string) (int, error) {
+	if len(timeframe) < 2 {
+		return 0, fmt.Errorf("timeframe too short: %s", timeframe)
+	}
+
+	// Extract the numeric part (all characters except the last one)
+	numStr := timeframe[:len(timeframe)-1]
+	unit := timeframe[len(timeframe)-1]
+
+	// Parse the number
+	var count int
+	_, err := fmt.Sscanf(numStr, "%d", &count)
+	if err != nil || count <= 0 {
+		return 0, fmt.Errorf("invalid timeframe number: %s", numStr)
+	}
+
+	// Convert to minutes based on unit
+	switch unit {
+	case 'm': // Minute
+		return count, nil
+	case 'h': // Hour
+		return count * 60, nil
+	case 'd': // Day
+		return count * 60 * 24, nil
+	case 'w': // Week
+		return count * 60 * 24 * 7, nil
+	case 'M': // Month (assuming 30 days)
+		return count * 60 * 24 * 30, nil
+	case 'y': // Year (assuming 365 days)
+		return count * 60 * 24 * 365, nil
+	default:
+		return 0, fmt.Errorf("unknown timeframe unit: %c", unit)
+	}
+}
+
+// getLastSingleMinuteBar fetches the most recent single minute bar
+func (s *service) getLastSingleMinuteBar(ctx context.Context, symbolID int) (*models.MinuteBar, error) {
 	const q = `
 		SELECT symbol_id, timestamp, open_bid, high_bid, low_bid, close_bid,
 			   open_ask, high_ask, low_ask, close_ask, tick_count, volume,
@@ -211,4 +267,95 @@ func (s *service) GetLastMinuteBar(ctx context.Context, symbolID int) (*models.M
 		return nil, fmt.Errorf("failed to get minute bar: %w", err)
 	}
 	return &bar, nil
+}
+
+// getAggregatedBar fetches multiple minute bars and aggregates them into a single bar
+func (s *service) getAggregatedBar(ctx context.Context, symbolID int, minuteCount int) (*models.MinuteBar, error) {
+	const q = `
+		SELECT symbol_id, timestamp, open_bid, high_bid, low_bid, close_bid,
+			   open_ask, high_ask, low_ask, close_ask, tick_count, volume,
+			   last_updated, created_at
+		FROM minute_bars
+		WHERE symbol_id = ? AND timestamp < ?
+		ORDER BY timestamp DESC
+		LIMIT ?
+	`
+
+	timestamp := time.Now()
+	rows, err := s.db.QueryContext(ctx, q, symbolID, timestamp, minuteCount)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query minute bars: %w", err)
+	}
+	defer rows.Close()
+
+	var bars []models.MinuteBar
+	for rows.Next() {
+		var bar models.MinuteBar
+		if err := rows.Scan(
+			&bar.SymbolID,
+			&bar.Timestamp,
+			&bar.OpenBid,
+			&bar.HighBid,
+			&bar.LowBid,
+			&bar.CloseBid,
+			&bar.OpenAsk,
+			&bar.HighAsk,
+			&bar.LowAsk,
+			&bar.CloseAsk,
+			&bar.TickCount,
+			&bar.Volume,
+			&bar.LastUpdated,
+			&bar.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		bars = append(bars, bar)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(bars) == 0 {
+		return nil, nil
+	}
+
+	// Aggregate bars: open from oldest, close from newest, high/low from extremes
+	// Note: bars are ordered DESC, so bars[0] is newest, bars[len-1] is oldest
+	aggregated := models.MinuteBar{
+		SymbolID:    bars[0].SymbolID,
+		Timestamp:   bars[len(bars)-1].Timestamp, // Use oldest timestamp as the bar's timestamp
+		OpenBid:     bars[len(bars)-1].OpenBid,   // Open from oldest bar
+		HighBid:     bars[0].HighBid,
+		LowBid:      bars[0].LowBid,
+		CloseBid:    bars[0].CloseBid, // Close from newest bar
+		OpenAsk:     bars[len(bars)-1].OpenAsk,
+		HighAsk:     bars[0].HighAsk,
+		LowAsk:      bars[0].LowAsk,
+		CloseAsk:    bars[0].CloseAsk,
+		TickCount:   0,
+		Volume:      decimal.Zero,
+		LastUpdated: bars[0].LastUpdated,
+		CreatedAt:   bars[len(bars)-1].CreatedAt,
+	}
+
+	// Find the actual high/low across all bars and sum tick count and volume
+	for _, bar := range bars {
+		if bar.HighBid.GreaterThan(aggregated.HighBid) {
+			aggregated.HighBid = bar.HighBid
+		}
+		if bar.LowBid.LessThan(aggregated.LowBid) {
+			aggregated.LowBid = bar.LowBid
+		}
+		if bar.HighAsk.GreaterThan(aggregated.HighAsk) {
+			aggregated.HighAsk = bar.HighAsk
+		}
+		if bar.LowAsk.LessThan(aggregated.LowAsk) {
+			aggregated.LowAsk = bar.LowAsk
+		}
+		aggregated.TickCount += bar.TickCount
+		aggregated.Volume = aggregated.Volume.Add(bar.Volume)
+	}
+
+	return &aggregated, nil
 }
