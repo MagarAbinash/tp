@@ -24,10 +24,10 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 
 	// Roles and Self Account middleware
 	// Needed for the symbol data updates for params
-	// var (
-	// 	adminOnly = middleware.RoleMiddleware("admin", "super admin")
-	// 	internal  = middleware.InternalOnly()
-	// )
+	var (
+		adminOnly = middleware.RoleMiddleware("admin", "super admin")
+		// internal  = middleware.InternalOnly()
+	)
 
 	// Swagger documentation route
 	s.App.Get("/swagger/*", swagger.HandlerDefault)
@@ -46,11 +46,21 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	// Symbol Category Routes
 	protected.Get("/symbol-categories", s.GetSymbolCategories)
 	protected.Get("/symbol-categories/:symbol_category_id", s.GetSymbolCategoryByID)
+	protected.Post("/symbol-categories", adminOnly, s.AddSymbolCategory)
+	protected.Put("/symbol-categories/:symbol_category_id", adminOnly, s.UpdateSymbolCategory)
+	protected.Delete("/symbol-categories/:symbol_category_id", adminOnly, s.DeleteSymbolCategory)
 
 	// Symbol Routes
 	protected.Get("/symbols", s.GetSymbols)
 	protected.Get("/symbols/:symbol_id", s.GetSymbolByID)
 	protected.Get("/symbols/category/:category_id", s.GetCategorySymbols)
+
+	// Admin Symbol Routes
+	protected.Get("/admin/symbols", adminOnly, s.GetAdminSymbols)
+	protected.Get("/admin/symbols/:symbol_id", adminOnly, s.GetAdminSymbolByID)
+	protected.Get("/admin/symbols/category/:category_id", adminOnly, s.GetAdminCategorySymbols)
+	protected.Post("/admin/symbols/parameter", adminOnly, s.AddSymbolParameter)
+	protected.Delete("/admin/symbols/parameters/:symbol_parameter_id", adminOnly, s.DeleteSymbolParam)
 
 	// Minute Bar Routes
 	protected.Post("/symbols/:symbol_id/history", s.GetMinuteBarsHistory)

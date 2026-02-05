@@ -27,11 +27,19 @@ type Service interface {
 	// Symbol Cateogry
 	GetSymbolCategories() ([]models.SymbolCategory, error)
 	GetSymbolCategoryByID(id int) (models.SymbolCategory, error)
+	CreateSymbolCategories(category models.SymbolCategory) (models.SymbolCategory, error)
+	UpdateSymbolCategories(category models.SymbolCategory) (models.SymbolCategory, error)
+	ArchiveSymbolCategories(id int) (models.SymbolCategory, error)
 
 	// Symbols
 	GetSymbols() ([]models.Symbol, error)
 	GetSymbolByID(id int) (models.Symbol, error)
 	GetCategorySymbols(categoryID int) ([]models.Symbol, error)
+	AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolAdmin, error)
+	DeleteSymbolParam(id int) error
+	GetAdminSymbols() ([]models.SymbolAdmin, error)
+	GetAdminSymbolByID(id int) (models.SymbolAdmin, error)
+	GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin, error)
 
 	// Minute Bars
 	CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error)

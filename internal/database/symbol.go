@@ -7,6 +7,42 @@ import (
 	"time"
 )
 
+func (s *service) CreateSymbolCategories(category models.SymbolCategory) (models.SymbolCategory, error) {
+	query := `INSERT INTO symbol_category (category, description, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+
+	result, err := s.db.Exec(query, category.Category, category.Description, category.Leverage, category.Commission, category.Markup, category.Slippage, category.LongSwap, category.ShortSwap)
+	if err != nil {
+		return category, err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return category, err
+	}
+
+	category.ID = int(id)
+	return category, nil
+}
+
+func (s *service) UpdateSymbolCategories(category models.SymbolCategory) (models.SymbolCategory, error) {
+	query := `UPDATE symbol_category SET category = ?, description = ?, leverage = ?, commission = ?, markup = ?, slippage = ?, long_swap = ?, short_swap = ? WHERE id = ?`
+
+	_, err := s.db.Exec(query, category.Category, category.Description, category.Leverage, category.Commission, category.Markup, category.Slippage, category.LongSwap, category.ShortSwap, category.ID)
+	if err != nil {
+		return category, err
+	}
+	return category, nil
+}
+
+func (s *service) ArchiveSymbolCategories(id int) (models.SymbolCategory, error) {
+	query := `UPDATE symbol_category SET archived_at = ? WHERE id = ?`
+
+	_, err := s.db.Exec(query, time.Now().UTC(), id)
+	if err != nil {
+		return models.SymbolCategory{}, err
+	}
+	return models.SymbolCategory{}, nil
+}
+
 // Symbol Category
 func (s *service) GetSymbolCategories() ([]models.SymbolCategory, error) {
 	var res []models.SymbolCategory
@@ -141,4 +177,124 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 		res = append(res, symbol)
 	}
 	return res, nil
+}
+
+// =======================
+// Symbol FOR Admin only
+// =======================
+
+func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
+	var res []models.SymbolAdmin
+
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
+		s.updated_at, p.leverage, p.commission, p.markup, p.slippage, p.long_swap, p.short_swap 
+	FROM symbol s 
+	LEFT JOIN (SELECT * FROM symbol_parameter 
+		WHERE archived_at IS NULL 
+		ORDER BY created_at DESC LIMIT 1
+	) p on s.id = p.symbol_id`
+
+	rows, err := s.db.Query(query)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var symbol models.SymbolAdmin
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+			&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
+			&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
+			return nil, err
+		}
+		res = append(res, symbol)
+	}
+	return res, nil
+}
+
+func (s *service) GetAdminSymbolByID(id int) (models.SymbolAdmin, error) {
+	var symbol models.SymbolAdmin
+
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
+		s.updated_at, p.leverage, p.commission, p.markup, p.slippage, p.long_swap, p.short_swap 
+	FROM symbol s 
+	LEFT JOIN (SELECT * FROM symbol_parameter 
+		WHERE archived_at IS NULL 
+		ORDER BY created_at DESC LIMIT 1
+	) p on s.id = p.symbol_id
+	WHERE s.id = ?`
+
+	if err := s.db.QueryRow(query, id).Scan(
+		&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+		&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
+		&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
+		return symbol, err
+	}
+	return symbol, nil
+}
+
+func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin, error) {
+	var res []models.SymbolAdmin
+
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
+		s.updated_at, p.leverage, p.commission, p.markup, p.slippage, p.long_swap, p.short_swap 
+	FROM symbol s 
+	LEFT JOIN (SELECT * FROM symbol_parameter 
+		WHERE archived_at IS NULL 
+		ORDER BY created_at DESC LIMIT 1
+	) p on s.id = p.symbol_id
+	WHERE s.category_id = ?`
+
+	rows, err := s.db.Query(query, categoryID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var symbol models.SymbolAdmin
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+			&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
+			&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
+			return nil, err
+		}
+		res = append(res, symbol)
+	}
+	return res, nil
+}
+
+func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+	// archived previous symbol parameter if exists
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
+	_, err := s.db.Exec(archiveQuery, time.Now(), symbol.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// insert new symbol parameter
+	insertQuery := `INSERT INTO symbol_parameter (leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?)`
+	_, err = s.db.Exec(insertQuery, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	if err != nil {
+		return nil, err
+	}
+
+	return &symbol, nil
+}
+
+func (s *service) DeleteSymbolParam(id int) error {
+	query := `UPDATE symbol_parameter SET archived_at = ? WHERE id = ?`
+	_, err := s.db.Exec(query, time.Now(), id)
+	if err != nil {
+		return err
+	}
+	return nil
 }

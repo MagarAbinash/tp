@@ -69,5 +69,81 @@ func (s *FiberServer) GetSymbolCategoryByID(c *fiber.Ctx) error {
 	return c.JSON(res)
 }
 
+// AddSymbolCategory godoc
+// @Summary      Add a symbol category
+// @Description  Adds a new symbol category
+// @Tags         symbol-categories
+// @Produce      json
+// @Param        category  body      models.SymbolCategory  true  "Symbol Category"
+// @Success      200       {object}  models.SymbolCategory
+// @Failure      400       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Router       /api/symbol-categories [post]
+func (s *FiberServer) AddSymbolCategory(c *fiber.Ctx) error {
+	var category models.SymbolCategory
+	if err := c.BodyParser(&category); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	res, err := s.DB.CreateSymbolCategories(category)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	return c.JSON(res)
+}
+
+// UpdateSymbolCategory godoc
+// @Summary      Update a symbol category
+// @Description  Updates an existing symbol category
+// @Tags         symbol-categories
+// @Produce      json
+// @Param        category  body      models.SymbolCategory  true  "Symbol Category"
+// @Success      200       {object}  models.SymbolCategory
+// @Failure      400       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Router       /api/symbol-categories/{symbol_category_id} [put]
+func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
+	var category models.SymbolCategory
+	if err := c.BodyParser(&category); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	res, err := s.DB.UpdateSymbolCategories(category)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	return c.JSON(res)
+}
+
+// DeleteSymbolCategory godoc
+// @Summary Delete a symbol category
+// @Description Deletes a symbol category by ID
+// @Tags Symbol Category
+// @Accept json
+// @Produce json
+// @Param category_id path int true "Category ID"
+// @Success 200 {object} models.SymbolCategory
+// @Failure 400 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Router /api/symbol-categories/{symbol_category_id} [delete]
+func (s *FiberServer) DeleteSymbolCategory(c *fiber.Ctx) error {
+	id, err := utils.ParseIntParam(c, "symbol_category_id")
+	if err != nil {
+		return utils.PathParamError(c, err)
+	}
+
+	res, err := s.DB.ArchiveSymbolCategories(id)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	return c.JSON(res)
+}
+
 // Ensure models package is imported for swagger
 var _ models.SymbolCategory
+
+// if we create new category and we want to add symbol to it should we create new symbol
+// with same data or just udpate that symbol to new category?
