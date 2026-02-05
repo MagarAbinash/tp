@@ -78,6 +78,47 @@ definitions:
       updated_at:
         type: string
     type: object
+  models.SymbolAdmin:
+    properties:
+      category_id:
+        type: integer
+      commission:
+        type: number
+      contract_size:
+        type: integer
+      created_at:
+        type: string
+      digits:
+        type: integer
+      id:
+        type: integer
+      leverage:
+        type: integer
+      long_swap:
+        type: number
+      lot_step:
+        type: number
+      markup:
+        type: number
+      max_lot:
+        type: number
+      min_lot:
+        type: number
+      quote_currency:
+        type: string
+      short_swap:
+        type: number
+      slippage:
+        type: number
+      symbol:
+        type: string
+      symbol_description:
+        type: string
+      trading_hours:
+        type: string
+      updated_at:
+        type: string
+    type: object
   models.SymbolCategory:
     properties:
       archived_at:
@@ -130,6 +171,160 @@ paths:
       summary: Hello World
       tags:
       - general
+  /api/admin/symbols:
+    get:
+      description: Returns all trading symbols from cache or database
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SymbolAdmin'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get all symbols
+      tags:
+      - symbols
+  /api/admin/symbols/{symbol_id}:
+    get:
+      description: Returns a single symbol by its ID
+      parameters:
+      - description: Symbol ID
+        in: path
+        name: symbol_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get symbol by ID
+      tags:
+      - symbols
+  /api/admin/symbols/category/{category_id}:
+    get:
+      description: Returns all symbols in a specific category
+      parameters:
+      - description: Category ID
+        in: path
+        name: category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get symbols by category ID
+      tags:
+      - symbols
+  /api/admin/symbols/parameter:
+    post:
+      description: Adds a new symbol parameter
+      parameters:
+      - description: Symbol
+        in: body
+        name: symbol
+        required: true
+        schema:
+          $ref: '#/definitions/models.SymbolAdmin'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add a symbol parameter
+      tags:
+      - symbols
+  /api/admin/symbols/parameters/{symbol_parameter_id}:
+    delete:
+      description: Deletes a symbol parameter by ID
+      parameters:
+      - description: Symbol Parameter ID
+        in: path
+        name: symbol_parameter_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete a symbol parameter
+      tags:
+      - symbols
   /api/symbol-categories:
     get:
       description: Returns all symbol categories from cache or database
@@ -151,7 +346,68 @@ paths:
       summary: List all symbol categories
       tags:
       - symbol-categories
+    post:
+      description: Adds a new symbol category
+      parameters:
+      - description: Symbol Category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/models.SymbolCategory'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolCategory'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add a symbol category
+      tags:
+      - symbol-categories
   /api/symbol-categories/{symbol_category_id}:
+    delete:
+      consumes:
+      - application/json
+      description: Deletes a symbol category by ID
+      parameters:
+      - description: Category ID
+        in: path
+        name: category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolCategory'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Delete a symbol category
+      tags:
+      - Symbol Category
     get:
       description: Returns a single symbol category by its ID
       parameters:
@@ -180,6 +436,37 @@ paths:
               type: string
             type: object
       summary: Get symbol category by ID
+      tags:
+      - symbol-categories
+    put:
+      description: Updates an existing symbol category
+      parameters:
+      - description: Symbol Category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/models.SymbolCategory'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolCategory'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Update a symbol category
       tags:
       - symbol-categories
   /api/symbols:
