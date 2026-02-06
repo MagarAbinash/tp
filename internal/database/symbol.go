@@ -2,6 +2,7 @@ package database
 
 import (
 	"centroid-pricing/internal/models"
+	"context"
 	"database/sql"
 	"errors"
 	"time"
@@ -81,6 +82,45 @@ func (s *service) GetSymbolCategoryByID(id int) (models.SymbolCategory, error) {
 		return category, err
 	}
 	return category, nil
+}
+
+func (s *service) AddSymbolToCategory(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	querySymbol := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+	result, err := tx.Exec(querySymbol, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize, symbol.Digit, symbol.QuoteCCY, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours)
+	if err != nil {
+		return nil, err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	// archived previous symbol parameter if exists
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(archiveQuery, time.Now(), id)
+	if err != nil {
+		return nil, err
+	}
+
+	insertSymbolParamQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?)`
+	_, err = tx.Exec(insertSymbolParamQuery, id, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	symbol.ID = int(id)
+	return &symbol, nil
 }
 
 // SymbolRepository interface for symbol repository
@@ -273,17 +313,26 @@ func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin,
 }
 
 func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
 	// archived previous symbol parameter if exists
 	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
-	_, err := s.db.Exec(archiveQuery, time.Now(), symbol.ID)
+	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID)
 	if err != nil {
 		return nil, err
 	}
 
 	// insert new symbol parameter
-	insertQuery := `INSERT INTO symbol_parameter (leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?)`
-	_, err = s.db.Exec(insertQuery, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	insertQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?)`
+	_, err = tx.Exec(insertQuery, symbol.ID, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 

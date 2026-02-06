@@ -40,6 +40,7 @@ type Service interface {
 	GetAdminSymbols() ([]models.SymbolAdmin, error)
 	GetAdminSymbolByID(id int) (models.SymbolAdmin, error)
 	GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin, error)
+	AddSymbolToCategory(symbol models.SymbolAdmin) (*models.SymbolAdmin, error)
 
 	// Minute Bars
 	CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error)

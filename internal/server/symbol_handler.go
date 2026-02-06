@@ -212,3 +212,26 @@ func (s *FiberServer) DeleteSymbolParam(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{"message": "Symbol parameter deleted successfully"})
 }
+
+// AddSymbolToCategory godoc
+// @Summary      Add a symbol to category
+// @Description  Adds a new symbol to a category
+// @Tags         symbols
+// @Produce      json
+// @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
+// @Success      200       {object}  models.SymbolAdmin
+// @Failure      400       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Router       /api/admin/symbols/category [post]
+func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
+	var symbol models.SymbolAdmin
+	if err := c.BodyParser(&symbol); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	res, err := s.DB.AddSymbolToCategory(symbol)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+	return c.JSON(res)
+}

@@ -49,18 +49,19 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	protected.Post("/symbol-categories", adminOnly, s.AddSymbolCategory)
 	protected.Put("/symbol-categories/:symbol_category_id", adminOnly, s.UpdateSymbolCategory)
 	protected.Delete("/symbol-categories/:symbol_category_id", adminOnly, s.DeleteSymbolCategory)
+	protected.Post("/symbol-categories/add-symbol", adminOnly, s.AddSymbolToCategory)
 
 	// Symbol Routes
 	protected.Get("/symbols", s.GetSymbols)
-	protected.Get("/symbols/:symbol_id", s.GetSymbolByID)
 	protected.Get("/symbols/category/:category_id", s.GetCategorySymbols)
+	protected.Get("/symbols/:symbol_id", s.GetSymbolByID)
 
 	// Admin Symbol Routes
 	protected.Get("/admin/symbols", adminOnly, s.GetAdminSymbols)
-	protected.Get("/admin/symbols/:symbol_id", adminOnly, s.GetAdminSymbolByID)
 	protected.Get("/admin/symbols/category/:category_id", adminOnly, s.GetAdminCategorySymbols)
-	protected.Post("/admin/symbols/parameter", adminOnly, s.AddSymbolParameter)
-	protected.Delete("/admin/symbols/parameters/:symbol_parameter_id", adminOnly, s.DeleteSymbolParam)
+	protected.Get("/admin/symbols/:symbol_id", adminOnly, s.GetAdminSymbolByID)
+	protected.Post("/admin/symbols/:symbol_id/parameter", adminOnly, s.AddSymbolParameter)
+	protected.Delete("/admin/symbols/:symbol_id/parameters/:symbol_parameter_id", adminOnly, s.DeleteSymbolParam)
 
 	// Minute Bar Routes
 	protected.Post("/symbols/:symbol_id/history", s.GetMinuteBarsHistory)
