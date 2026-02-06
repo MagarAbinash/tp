@@ -48,14 +48,19 @@ const docTemplate = `{
         },
         "/api/admin/symbols": {
             "get": {
-                "description": "Returns all trading symbols from cache or database",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Returns all trading symbols from cache or database (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "symbols"
+                    "admin-symbols"
                 ],
-                "summary": "Get all symbols",
+                "summary": "Get all symbols (admin)",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -68,6 +73,24 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -89,14 +112,19 @@ const docTemplate = `{
         },
         "/api/admin/symbols/category/{category_id}": {
             "get": {
-                "description": "Returns all symbols in a specific category",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Returns all symbols in a specific category (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "symbols"
+                    "admin-symbols"
                 ],
-                "summary": "Get symbols by category ID",
+                "summary": "Get symbols by category ID (admin)",
                 "parameters": [
                     {
                         "type": "integer",
@@ -122,6 +150,24 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -134,17 +180,99 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/admin/symbols/parameter": {
-            "post": {
-                "description": "Adds a new symbol parameter",
+        "/api/admin/symbols/{symbol_id}": {
+            "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Returns a single symbol by its ID (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "symbols"
+                    "admin-symbols"
+                ],
+                "summary": "Get symbol by ID (admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Symbol ID",
+                        "name": "symbol_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SymbolAdmin"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/symbols/{symbol_id}/parameter": {
+            "post": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Adds a new symbol parameter (admin only)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin-symbols"
                 ],
                 "summary": "Add a symbol parameter",
                 "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Symbol ID",
+                        "name": "symbol_id",
+                        "in": "path",
+                        "required": true
+                    },
                     {
                         "description": "Symbol",
                         "name": "symbol",
@@ -171,6 +299,24 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -183,17 +329,29 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/admin/symbols/parameters/{symbol_parameter_id}": {
+        "/api/admin/symbols/{symbol_id}/parameters/{symbol_parameter_id}": {
             "delete": {
-                "description": "Deletes a symbol parameter by ID",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Deletes a symbol parameter by ID (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "symbols"
+                    "admin-symbols"
                 ],
                 "summary": "Delete a symbol parameter",
                 "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Symbol ID",
+                        "name": "symbol_id",
+                        "in": "path",
+                        "required": true
+                    },
                     {
                         "type": "integer",
                         "description": "Symbol Parameter ID",
@@ -221,46 +379,17 @@ const docTemplate = `{
                             }
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
                                 "type": "string"
                             }
                         }
-                    }
-                }
-            }
-        },
-        "/api/admin/symbols/{symbol_id}": {
-            "get": {
-                "description": "Returns a single symbol by its ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "symbols"
-                ],
-                "summary": "Get symbol by ID",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Symbol ID",
-                        "name": "symbol_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.SymbolAdmin"
-                        }
                     },
-                    "400": {
-                        "description": "Bad Request",
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -282,6 +411,11 @@ const docTemplate = `{
         },
         "/api/symbol-categories": {
             "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns all symbol categories from cache or database",
                 "produces": [
                     "application/json"
@@ -300,6 +434,15 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -312,7 +455,12 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Adds a new symbol category",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Adds a new symbol category (admin only)",
                 "produces": [
                     "application/json"
                 ],
@@ -347,6 +495,96 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/symbol-categories/add-symbol": {
+            "post": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Adds a new symbol to a category (admin only)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "symbol-categories"
+                ],
+                "summary": "Add a symbol to category",
+                "parameters": [
+                    {
+                        "description": "Symbol",
+                        "name": "symbol",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SymbolAdmin"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SymbolAdmin"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -361,6 +599,11 @@ const docTemplate = `{
         },
         "/api/symbol-categories/{symbol_category_id}": {
             "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns a single symbol category by its ID",
                 "produces": [
                     "application/json"
@@ -394,6 +637,15 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -406,7 +658,12 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Updates an existing symbol category",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Updates an existing symbol category (admin only)",
                 "produces": [
                     "application/json"
                 ],
@@ -441,6 +698,24 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -453,7 +728,12 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Deletes a symbol category by ID",
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Deletes a symbol category by ID (admin only)",
                 "consumes": [
                     "application/json"
                 ],
@@ -461,14 +741,14 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Symbol Category"
+                    "symbol-categories"
                 ],
                 "summary": "Delete a symbol category",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Category ID",
-                        "name": "category_id",
+                        "description": "Symbol Category ID",
+                        "name": "symbol_category_id",
                         "in": "path",
                         "required": true
                     }
@@ -487,6 +767,20 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -499,6 +793,11 @@ const docTemplate = `{
         },
         "/api/symbols": {
             "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns all trading symbols from cache or database",
                 "produces": [
                     "application/json"
@@ -507,6 +806,14 @@ const docTemplate = `{
                     "symbols"
                 ],
                 "summary": "List all symbols",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Account ID",
+                        "name": "account_id",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -514,6 +821,15 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/models.Symbol"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
                             }
                         }
                     },
@@ -531,6 +847,11 @@ const docTemplate = `{
         },
         "/api/symbols/category/{category_id}": {
             "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns all symbols in a specific category",
                 "produces": [
                     "application/json"
@@ -564,6 +885,15 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -578,6 +908,11 @@ const docTemplate = `{
         },
         "/api/symbols/{symbol_id}": {
             "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns a single symbol by its ID",
                 "produces": [
                     "application/json"
@@ -611,6 +946,15 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -625,6 +969,11 @@ const docTemplate = `{
         },
         "/api/symbols/{symbol_id}/history": {
             "post": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
                 "description": "Returns historical minute bar data for a specific symbol",
                 "consumes": [
                     "application/json"
@@ -663,6 +1012,15 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -1003,7 +1361,12 @@ const docTemplate = `{
             "name": "Authorization",
             "in": "header"
         }
-    }
+    },
+    "security": [
+        {
+            "Bearer": []
+        }
+    ]
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it

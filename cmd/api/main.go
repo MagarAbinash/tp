@@ -92,6 +92,8 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 // @in header
 // @name Authorization
 // @description Type "Bearer" followed by a space and JWT token.
+
+// @Security Bearer
 func main() {
 	// Initialize file logger for error logging
 	if err := utils.InitLogger("./tmp/server", "log.output"); err != nil {

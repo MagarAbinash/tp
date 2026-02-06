@@ -14,7 +14,9 @@ import (
 // @Tags         symbol-categories
 // @Produce      json
 // @Success      200  {array}   models.SymbolCategory
+// @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbol-categories [get]
 func (s *FiberServer) GetSymbolCategories(c *fiber.Ctx) error {
 	ctx := context.Background()
@@ -43,7 +45,9 @@ func (s *FiberServer) GetSymbolCategories(c *fiber.Ctx) error {
 // @Param        symbol_category_id  path      int  true  "Symbol Category ID"
 // @Success      200                 {object}  models.SymbolCategory
 // @Failure      400                 {object}  map[string]string
+// @Failure      401                 {object}  map[string]string
 // @Failure      500                 {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbol-categories/{symbol_category_id} [get]
 func (s *FiberServer) GetSymbolCategoryByID(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_category_id")
@@ -71,13 +75,16 @@ func (s *FiberServer) GetSymbolCategoryByID(c *fiber.Ctx) error {
 
 // AddSymbolCategory godoc
 // @Summary      Add a symbol category
-// @Description  Adds a new symbol category
+// @Description  Adds a new symbol category (admin only)
 // @Tags         symbol-categories
 // @Produce      json
 // @Param        category  body      models.SymbolCategory  true  "Symbol Category"
 // @Success      200       {object}  models.SymbolCategory
 // @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
 // @Failure      500       {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbol-categories [post]
 func (s *FiberServer) AddSymbolCategory(c *fiber.Ctx) error {
 	var category models.SymbolCategory
@@ -95,13 +102,16 @@ func (s *FiberServer) AddSymbolCategory(c *fiber.Ctx) error {
 
 // UpdateSymbolCategory godoc
 // @Summary      Update a symbol category
-// @Description  Updates an existing symbol category
+// @Description  Updates an existing symbol category (admin only)
 // @Tags         symbol-categories
 // @Produce      json
 // @Param        category  body      models.SymbolCategory  true  "Symbol Category"
 // @Success      200       {object}  models.SymbolCategory
 // @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
 // @Failure      500       {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbol-categories/{symbol_category_id} [put]
 func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
 	var category models.SymbolCategory
@@ -119,14 +129,17 @@ func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
 
 // DeleteSymbolCategory godoc
 // @Summary Delete a symbol category
-// @Description Deletes a symbol category by ID
-// @Tags Symbol Category
+// @Description Deletes a symbol category by ID (admin only)
+// @Tags symbol-categories
 // @Accept json
 // @Produce json
-// @Param category_id path int true "Category ID"
+// @Param symbol_category_id path int true "Symbol Category ID"
 // @Success 200 {object} models.SymbolCategory
 // @Failure 400 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 403 {object} map[string]interface{}
 // @Failure 500 {object} map[string]interface{}
+// @Security Bearer
 // @Router /api/symbol-categories/{symbol_category_id} [delete]
 func (s *FiberServer) DeleteSymbolCategory(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_category_id")

@@ -173,7 +173,7 @@ paths:
       - general
   /api/admin/symbols:
     get:
-      description: Returns all trading symbols from cache or database
+      description: Returns all trading symbols from cache or database (admin only)
       produces:
       - application/json
       responses:
@@ -189,18 +189,32 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
-      summary: Get all symbols
+      security:
+      - Bearer: []
+      summary: Get all symbols (admin)
       tags:
-      - symbols
+      - admin-symbols
   /api/admin/symbols/{symbol_id}:
     get:
-      description: Returns a single symbol by its ID
+      description: Returns a single symbol by its ID (admin only)
       parameters:
       - description: Symbol ID
         in: path
@@ -220,50 +234,38 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
-      summary: Get symbol by ID
+      security:
+      - Bearer: []
+      summary: Get symbol by ID (admin)
       tags:
-      - symbols
-  /api/admin/symbols/category/{category_id}:
-    get:
-      description: Returns all symbols in a specific category
+      - admin-symbols
+  /api/admin/symbols/{symbol_id}/parameter:
+    post:
+      description: Adds a new symbol parameter (admin only)
       parameters:
-      - description: Category ID
+      - description: Symbol ID
         in: path
-        name: category_id
+        name: symbol_id
         required: true
         type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.SymbolAdmin'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: Get symbols by category ID
-      tags:
-      - symbols
-  /api/admin/symbols/parameter:
-    post:
-      description: Adds a new symbol parameter
-      parameters:
       - description: Symbol
         in: body
         name: symbol
@@ -283,19 +285,38 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Add a symbol parameter
       tags:
-      - symbols
-  /api/admin/symbols/parameters/{symbol_parameter_id}:
+      - admin-symbols
+  /api/admin/symbols/{symbol_id}/parameters/{symbol_parameter_id}:
     delete:
-      description: Deletes a symbol parameter by ID
+      description: Deletes a symbol parameter by ID (admin only)
       parameters:
+      - description: Symbol ID
+        in: path
+        name: symbol_id
+        required: true
+        type: integer
       - description: Symbol Parameter ID
         in: path
         name: symbol_parameter_id
@@ -316,15 +337,74 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Delete a symbol parameter
       tags:
-      - symbols
+      - admin-symbols
+  /api/admin/symbols/category/{category_id}:
+    get:
+      description: Returns all symbols in a specific category (admin only)
+      parameters:
+      - description: Category ID
+        in: path
+        name: category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - Bearer: []
+      summary: Get symbols by category ID (admin)
+      tags:
+      - admin-symbols
   /api/symbol-categories:
     get:
       description: Returns all symbol categories from cache or database
@@ -337,17 +417,25 @@ paths:
             items:
               $ref: '#/definitions/models.SymbolCategory'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: List all symbol categories
       tags:
       - symbol-categories
     post:
-      description: Adds a new symbol category
+      description: Adds a new symbol category (admin only)
       parameters:
       - description: Symbol Category
         in: body
@@ -368,12 +456,26 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Add a symbol category
       tags:
       - symbol-categories
@@ -381,11 +483,11 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Deletes a symbol category by ID
+      description: Deletes a symbol category by ID (admin only)
       parameters:
-      - description: Category ID
+      - description: Symbol Category ID
         in: path
-        name: category_id
+        name: symbol_category_id
         required: true
         type: integer
       produces:
@@ -400,14 +502,26 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties: true
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties: true
             type: object
+      security:
+      - Bearer: []
       summary: Delete a symbol category
       tags:
-      - Symbol Category
+      - symbol-categories
     get:
       description: Returns a single symbol category by its ID
       parameters:
@@ -429,17 +543,25 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Get symbol category by ID
       tags:
       - symbol-categories
     put:
-      description: Updates an existing symbol category
+      description: Updates an existing symbol category (admin only)
       parameters:
       - description: Symbol Category
         in: body
@@ -460,18 +582,83 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Update a symbol category
+      tags:
+      - symbol-categories
+  /api/symbol-categories/add-symbol:
+    post:
+      description: Adds a new symbol to a category (admin only)
+      parameters:
+      - description: Symbol
+        in: body
+        name: symbol
+        required: true
+        schema:
+          $ref: '#/definitions/models.SymbolAdmin'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - Bearer: []
+      summary: Add a symbol to category
       tags:
       - symbol-categories
   /api/symbols:
     get:
       description: Returns all trading symbols from cache or database
+      parameters:
+      - description: Account ID
+        in: query
+        name: account_id
+        type: integer
       produces:
       - application/json
       responses:
@@ -481,12 +668,20 @@ paths:
             items:
               $ref: '#/definitions/models.Symbol'
             type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: List all symbols
       tags:
       - symbols
@@ -512,12 +707,20 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Get symbol by ID
       tags:
       - symbols
@@ -551,12 +754,20 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Get minute bars history
       tags:
       - symbols
@@ -582,12 +793,20 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - Bearer: []
       summary: Get symbols by category ID
       tags:
       - symbols
@@ -660,6 +879,8 @@ paths:
       summary: WebSocket Connection for Market Data
       tags:
       - websocket
+security:
+- Bearer: []
 securityDefinitions:
   Bearer:
     description: Type "Bearer" followed by a space and JWT token.

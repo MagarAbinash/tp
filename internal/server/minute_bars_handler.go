@@ -17,7 +17,9 @@ import (
 // @Param        request    body      models.RequestBar  true  "Request parameters"
 // @Success      200        {object}  models.MinuteBarResponse
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
 // @Failure      500        {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbols/{symbol_id}/history [post]
 func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
 	var req models.RequestBar

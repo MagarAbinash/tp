@@ -14,8 +14,11 @@ import (
 // @Description  Returns all trading symbols from cache or database
 // @Tags         symbols
 // @Produce      json
+// @Param        account_id  query      int  false  "Account ID"
 // @Success      200  {array}   models.Symbol
+// @Failure      401  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbols [get]
 func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 	ctx := c.Context()
@@ -79,7 +82,9 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 // @Param        symbol_id  path      int  true  "Symbol ID"
 // @Success      200        {object}  models.Symbol
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
 // @Failure      500        {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbols/{symbol_id} [get]
 func (s *FiberServer) GetSymbolByID(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_id")
@@ -117,7 +122,9 @@ var _ models.Symbol
 // @Param        category_id  path      int  true  "Category ID"
 // @Success      200        {object}  models.Symbol
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
 // @Failure      500        {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/symbols/category/{category_id} [get]
 func (s *FiberServer) GetCategorySymbols(c *fiber.Ctx) error {
 	categoryID, err := utils.ParseIntParam(c, "category_id")
@@ -139,13 +146,16 @@ func (s *FiberServer) GetCategorySymbols(c *fiber.Ctx) error {
 // =================
 
 // GetAdminSymbols godoc
-// @Summary      Get all symbols
-// @Description  Returns all trading symbols from cache or database
-// @Tags         symbols
+// @Summary      Get all symbols (admin)
+// @Description  Returns all trading symbols from cache or database (admin only)
+// @Tags         admin-symbols
 // @Produce      json
 // @Success      200  {array}   models.SymbolAdmin
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
+// @Failure      403        {object}  map[string]string
 // @Failure      500  {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/admin/symbols [get]
 func (s *FiberServer) GetAdminSymbols(c *fiber.Ctx) error {
 	res, err := s.DB.GetAdminSymbols()
@@ -156,14 +166,17 @@ func (s *FiberServer) GetAdminSymbols(c *fiber.Ctx) error {
 }
 
 // GetAdminSymbolByID godoc
-// @Summary      Get symbol by ID
-// @Description  Returns a single symbol by its ID
-// @Tags         symbols
+// @Summary      Get symbol by ID (admin)
+// @Description  Returns a single symbol by its ID (admin only)
+// @Tags         admin-symbols
 // @Produce      json
 // @Param        symbol_id  path      int  true  "Symbol ID"
 // @Success      200        {object}  models.SymbolAdmin
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
+// @Failure      403        {object}  map[string]string
 // @Failure      500        {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/admin/symbols/{symbol_id} [get]
 func (s *FiberServer) GetAdminSymbolByID(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_id")
@@ -179,14 +192,17 @@ func (s *FiberServer) GetAdminSymbolByID(c *fiber.Ctx) error {
 }
 
 // GetAdminCategorySymbols godoc
-// @Summary      Get symbols by category ID
-// @Description  Returns all symbols in a specific category
-// @Tags         symbols
+// @Summary      Get symbols by category ID (admin)
+// @Description  Returns all symbols in a specific category (admin only)
+// @Tags         admin-symbols
 // @Produce      json
 // @Param        category_id  path      int  true  "Category ID"
 // @Success      200        {object}  models.SymbolAdmin
 // @Failure      400        {object}  map[string]string
+// @Failure      401        {object}  map[string]string
+// @Failure      403        {object}  map[string]string
 // @Failure      500        {object}  map[string]string
+// @Security     Bearer
 // @Router       /api/admin/symbols/category/{category_id} [get]
 func (s *FiberServer) GetAdminCategorySymbols(c *fiber.Ctx) error {
 	categoryID, err := utils.ParseIntParam(c, "category_id")
@@ -203,14 +219,18 @@ func (s *FiberServer) GetAdminCategorySymbols(c *fiber.Ctx) error {
 
 // AddSymbolParameter godoc
 // @Summary      Add a symbol parameter
-// @Description  Adds a new symbol parameter
-// @Tags         symbols
+// @Description  Adds a new symbol parameter (admin only)
+// @Tags         admin-symbols
 // @Produce      json
+// @Param        symbol_id  path      int  true  "Symbol ID"
 // @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
 // @Success      200       {object}  models.SymbolAdmin
 // @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
 // @Failure      500       {object}  map[string]string
-// @Router       /api/admin/symbols/parameter [post]
+// @Security     Bearer
+// @Router       /api/admin/symbols/{symbol_id}/parameter [post]
 func (s *FiberServer) AddSymbolParameter(c *fiber.Ctx) error {
 	var symbol models.SymbolAdmin
 	if err := c.BodyParser(&symbol); err != nil {
@@ -226,14 +246,18 @@ func (s *FiberServer) AddSymbolParameter(c *fiber.Ctx) error {
 
 // DeleteSymbolParam godoc
 // @Summary      Delete a symbol parameter
-// @Description  Deletes a symbol parameter by ID
-// @Tags         symbols
+// @Description  Deletes a symbol parameter by ID (admin only)
+// @Tags         admin-symbols
 // @Produce      json
+// @Param        symbol_id  path      int  true  "Symbol ID"
 // @Param        symbol_parameter_id  path      int  true  "Symbol Parameter ID"
 // @Success      200  {object}  map[string]string
 // @Failure      400  {object}  map[string]string
+// @Failure      401  {object}  map[string]string
+// @Failure      403  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
-// @Router       /api/admin/symbols/parameters/{symbol_parameter_id} [delete]
+// @Security     Bearer
+// @Router       /api/admin/symbols/{symbol_id}/parameters/{symbol_parameter_id} [delete]
 func (s *FiberServer) DeleteSymbolParam(c *fiber.Ctx) error {
 	id, err := utils.ParseIntParam(c, "symbol_parameter_id")
 	if err != nil {
@@ -249,14 +273,17 @@ func (s *FiberServer) DeleteSymbolParam(c *fiber.Ctx) error {
 
 // AddSymbolToCategory godoc
 // @Summary      Add a symbol to category
-// @Description  Adds a new symbol to a category
-// @Tags         symbols
+// @Description  Adds a new symbol to a category (admin only)
+// @Tags         symbol-categories
 // @Produce      json
 // @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
 // @Success      200       {object}  models.SymbolAdmin
 // @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
 // @Failure      500       {object}  map[string]string
-// @Router       /api/admin/symbols/category [post]
+// @Security     Bearer
+// @Router       /api/symbol-categories/add-symbol [post]
 func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
 	var symbol models.SymbolAdmin
 	if err := c.BodyParser(&symbol); err != nil {
