@@ -18,23 +18,57 @@ import (
 // @Failure      500  {object}  map[string]string
 // @Router       /api/symbols [get]
 func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
-	ctx := context.Background()
+	ctx := c.Context()
 
 	// Try cache first
-	if cached := s.Cache.GetAllSymbols(ctx); cached != nil {
-		return c.JSON(cached)
+	symbols := s.Cache.GetAllSymbols(ctx)
+	if symbols != nil {
+		return c.JSON(symbols)
+	} else {
+		// Cache miss - fetch from DB
+		res, err := s.DB.GetSymbols()
+		if err != nil {
+			return utils.DBError(c, err)
+		}
+
+		symbols = res
+		// Populate cache for next time
+		_ = s.Cache.SetAllSymbols(ctx, res)
 	}
 
-	// Cache miss - fetch from DB
-	res, err := s.DB.GetSymbols()
-	if err != nil {
-		return utils.DBError(c, err)
+	accountID := utils.QueryIntPtr(c, "account_id")
+	if accountID == nil {
+		return c.JSON(symbols)
 	}
 
-	// Populate cache for next time
-	_ = s.Cache.SetAllSymbols(ctx, res)
+	account := s.Cache.GetAccount(ctx, *accountID)
+	if account == nil {
+		return c.JSON(symbols)
+	}
 
-	return c.JSON(res)
+	group := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
+	if len(group) == 0 {
+		return c.JSON(symbols)
+	}
+
+	var finalSymbols []models.Symbol
+	for _, v := range group {
+		if len(v.Symbols) == 0 {
+			categorySymbols := s.Cache.GetSymbolsByCategoryID(ctx, v.SymbolCategoryID)
+			if categorySymbols != nil {
+				finalSymbols = append(finalSymbols, categorySymbols...)
+			}
+		} else {
+			for _, sym := range v.Symbols {
+				symbol := s.Cache.GetSymbolByID(ctx, sym.SymbolID)
+				if symbol != nil {
+					finalSymbols = append(finalSymbols, *symbol)
+				}
+			}
+		}
+	}
+
+	return c.JSON(finalSymbols)
 }
 
 // GetSymbolByID godoc
