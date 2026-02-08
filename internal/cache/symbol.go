@@ -161,3 +161,11 @@ func (s *service) GetAllSymbolCategories(ctx context.Context) []models.SymbolCat
 	}
 	return categories
 }
+
+func (s *service) RemoveSymbolCategory(ctx context.Context, id int) error {
+	key := categoryByIDKeyPrefix + strconv.Itoa(id)
+	if err := s.Delete(ctx, key); err != nil {
+		return fmt.Errorf("failed to delete symbol category %d from cache: %w", id, err)
+	}
+	return nil
+}
