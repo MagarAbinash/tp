@@ -162,6 +162,20 @@ func (s *service) GetAllSymbolCategories(ctx context.Context) []models.SymbolCat
 	return categories
 }
 
+func (s *service) UpdateSymbolCategory(ctx context.Context, category models.SymbolCategory) error {
+	// Update individual category cache
+	if err := s.SetSymbolCategory(ctx, category); err != nil {
+		return err
+	}
+
+	// Invalidate the all-categories cache to force fresh fetch on next request
+	if err := s.Delete(ctx, categoriesAllKey); err != nil {
+		return fmt.Errorf("failed to invalidate all categories cache: %w", err)
+	}
+
+	return nil
+}
+
 func (s *service) RemoveSymbolCategory(ctx context.Context, id int) error {
 	key := categoryByIDKeyPrefix + strconv.Itoa(id)
 	if err := s.Delete(ctx, key); err != nil {
