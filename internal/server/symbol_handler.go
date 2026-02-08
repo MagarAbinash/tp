@@ -296,3 +296,31 @@ func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
 	}
 	return c.JSON(res)
 }
+
+type SymbolIDs []int
+
+// DeleteSymbolFromCategory godoc
+// @Summary      Delete a symbol from category
+// @Description  Deletes a symbol from a category (admin only)
+// @Tags         symbol-categories
+// @Produce      json
+// @Param        symbol_ids  body      SymbolIDs  true  "Symbol IDs"
+// @Success      200       {object}  map[string]string
+// @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Security     Bearer
+// @Router       /api/symbol-categories/delete-symbol [delete]
+func (s *FiberServer) DeleteSymbolFromCategory(c *fiber.Ctx) error {
+	var symbolIDs SymbolIDs
+	if err := c.BodyParser(&symbolIDs); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	err := s.DB.DeleteSymbolFromCategory(symbolIDs)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+	return c.JSON(fiber.Map{"message": "Symbol deleted successfully"})
+}

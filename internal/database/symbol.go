@@ -183,6 +183,49 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 	return updatedSymbols, nil
 }
 
+func (s *service) DeleteSymbolFromCategory(symbolIDs []int) error {
+	if len(symbolIDs) == 0 {
+		return fmt.Errorf("no symbol IDs provided")
+	}
+
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	query := `UPDATE symbol SET archived_at = ? WHERE id IN (?)`
+	result, err := tx.Exec(query, time.Now(), symbolIDs)
+	if err != nil {
+		return err
+	}
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("symbol with ID not found")
+	}
+
+	querySymbolParam := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (?)`
+	resultSymbolParam, err := tx.Exec(querySymbolParam, time.Now(), symbolIDs)
+	if err != nil {
+		return err
+	}
+	rowsAffectedSymbolParam, err := resultSymbolParam.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffectedSymbolParam == 0 {
+		return fmt.Errorf("symbol parameter with ID not found")
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
+
 // SymbolRepository interface for symbol repository
 func (s *service) GetSymbols() ([]models.Symbol, error) {
 	var res []models.Symbol

@@ -50,6 +50,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	protected.Put("/symbol-categories/:symbol_category_id", adminOnly, s.UpdateSymbolCategory)
 	protected.Delete("/symbol-categories/:symbol_category_id", adminOnly, s.DeleteSymbolCategory)
 	protected.Post("/symbol-categories/add-symbol", adminOnly, s.AddSymbolToCategory)
+	protected.Post("/symbol-categories/delete-symbol", adminOnly, s.DeleteSymbolFromCategory)
 
 	// Symbol Routes
 	protected.Get("/symbols", s.GetSymbols)
