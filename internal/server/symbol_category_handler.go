@@ -97,6 +97,8 @@ func (s *FiberServer) AddSymbolCategory(c *fiber.Ctx) error {
 		return utils.DBError(c, err)
 	}
 
+	_ = s.Cache.SetSymbolCategory(c.Context(), res)
+
 	return c.JSON(res)
 }
 
