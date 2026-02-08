@@ -343,7 +343,7 @@ func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin,
 
 	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
 		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, p.leverage, p.commission, p.markup, p.slippage, p.long_swap, p.short_swap 
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, p.commission, p.markup, p.slippage, p.long_swap, p.short_swap 
 	FROM symbol s 
 	LEFT JOIN (SELECT * FROM symbol_parameter 
 		WHERE archived_at IS NULL 
