@@ -206,9 +206,9 @@ func (d *DummyServer) updateSymbolPrice(state *SymbolState) {
 	variance := decimal.NewFromFloat(PriceVariation * float64(direction))
 	change := state.Bid.Mul(variance)
 
-	// Update bid price
-	state.Bid = state.Bid.Add(change)
-	state.Ask = state.Bid.Add(state.Spread)
+	// Update bid price and round to 5 decimal places
+	state.Bid = state.Bid.Add(change).Round(5)
+	state.Ask = state.Bid.Add(state.Spread).Round(5)
 
 	// Update high/low
 	if state.Bid.GreaterThan(state.High) {
