@@ -2,6 +2,7 @@ package dummy
 
 import (
 	"centroid-pricing/internal/cache"
+	"centroid-pricing/internal/database"
 	"centroid-pricing/internal/models"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -23,12 +24,14 @@ const (
 
 // DummyServer simulates market data and broadcasts to the websocket hub
 type DummyServer struct {
-	WSHub     *ws.Hub
-	Cache     cache.Service
-	Publisher cache.Publisher
-	done      chan struct{}
-	symbols   map[int]*SymbolState
-	symbolMu  sync.RWMutex
+	WSHub        *ws.Hub
+	Cache        cache.Service
+	DB           database.Service
+	Publisher    cache.Publisher
+	BarGenerator *MinuteBarGenerator
+	done         chan struct{}
+	symbols      map[int]*SymbolState
+	symbolMu     sync.RWMutex
 }
 
 // SymbolState tracks the current price state for a symbol
@@ -48,13 +51,15 @@ type SymbolState struct {
 }
 
 // NewDummyServer creates a new dummy server instance
-func NewDummyServer(hub *ws.Hub, cacheService cache.Service) *DummyServer {
+func NewDummyServer(hub *ws.Hub, cacheService cache.Service, dbService database.Service) *DummyServer {
 	return &DummyServer{
-		WSHub:     hub,
-		Cache:     cacheService,
-		Publisher: cache.NewPublisher(),
-		done:      make(chan struct{}),
-		symbols:   make(map[int]*SymbolState),
+		WSHub:        hub,
+		Cache:        cacheService,
+		DB:           dbService,
+		Publisher:    cache.NewPublisher(),
+		BarGenerator: NewMinuteBarGenerator(),
+		done:         make(chan struct{}),
+		symbols:      make(map[int]*SymbolState),
 	}
 }
 
@@ -65,6 +70,11 @@ func (d *DummyServer) Start(ctx context.Context) {
 	// Initialize symbols from cache
 	d.initializeSymbols(ctx)
 
+	// Start minute bar generator for chart data
+	if d.BarGenerator != nil {
+		d.BarGenerator.Start()
+	}
+
 	// Start the tick generator
 	go d.runTickGenerator()
 }
@@ -72,10 +82,14 @@ func (d *DummyServer) Start(ctx context.Context) {
 // Stop stops the dummy server
 func (d *DummyServer) Stop() {
 	log.Println("[DummyServer] Stopping market data simulation...")
+	if d.BarGenerator != nil {
+		d.BarGenerator.Stop()
+	}
 	close(d.done)
 }
 
 // initializeSymbols loads symbols from cache and initializes their price state
+// It fetches the last 1m bar from DB to ensure price continuity with historical data
 func (d *DummyServer) initializeSymbols(ctx context.Context) {
 	symbols := d.Cache.GetAllSymbols(ctx)
 	if symbols == nil {
@@ -87,8 +101,24 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 	defer d.symbolMu.Unlock()
 
 	for _, sym := range symbols {
-		// Initialize with a base price (can be random or based on symbol type)
-		basePrice := generateBasePrice(sym.Symbol)
+		// Try to get the last minute bar from DB to continue from historical price
+		var basePrice decimal.Decimal
+		if d.DB != nil {
+			lastBar, err := d.DB.GetLastMinuteBar(ctx, sym.ID, "1m")
+			if err == nil && lastBar != nil {
+				// Use the close bid price as starting point for continuity
+				basePrice = lastBar.CloseBid
+				log.Printf("[DummyServer] Symbol %s starting from DB price: %s", sym.Symbol, basePrice.String())
+			} else {
+				// Fallback to generated base price if no historical data
+				basePrice = generateBasePrice(sym.Symbol)
+				log.Printf("[DummyServer] Symbol %s using generated price: %s (no DB history)", sym.Symbol, basePrice.String())
+			}
+		} else {
+			// No DB available, use generated price
+			basePrice = generateBasePrice(sym.Symbol)
+		}
+
 		spread := basePrice.Mul(decimal.NewFromFloat(0.0001)) // 0.01% spread
 
 		d.symbols[sym.ID] = &SymbolState{
@@ -144,6 +174,11 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 
 		// Create tick data
 		tickData := d.createTickData(state)
+
+		// Update minute bar generator for chart data
+		if d.BarGenerator != nil {
+			d.BarGenerator.UpdateBar(ctx, state.ID, state.Bid, state.Ask)
+		}
 
 		// Cache the current price for dummy trading (uses same Redis keys as trading service)
 		if d.Cache != nil {

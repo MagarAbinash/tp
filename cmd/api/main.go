@@ -4,7 +4,6 @@ import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/dummy"
 	"centroid-pricing/internal/fix"
-	"centroid-pricing/internal/models"
 	"centroid-pricing/internal/params"
 	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
@@ -136,10 +135,8 @@ func main() {
 		// Dummy mode: Skip database write operations
 		log.Println("[DummyMode] Running in dummy server mode - database write operations disabled")
 
-		// Use dummy minute bar function that returns nil (no DB access)
-		ws.GetLastMinuteBar = func(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error) {
-			return nil, nil
-		}
+		// Use dummy server's bar generator for minute bar data (for charts)
+		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
 	} else {
 		// Normal mode: Set up database-dependent operations
 		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
@@ -160,7 +157,7 @@ func main() {
 	if useDummyServer {
 		// Start dummy server for simulated market data (no DB writes)
 		log.Println("Starting dummy server for simulated market data...")
-		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache)
+		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache, fiberServer.DB)
 		dummyServer.Start(context.Background())
 		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {
