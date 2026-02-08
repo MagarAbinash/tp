@@ -2,6 +2,7 @@ package main
 
 import (
 	"centroid-pricing/internal/cache"
+	"centroid-pricing/internal/dummy"
 	"centroid-pricing/internal/fix"
 	"centroid-pricing/internal/params"
 	"centroid-pricing/internal/scheduler"
@@ -32,6 +33,7 @@ const (
 
 var (
 	fixApp         *fix.PricingApplication
+	dummyServer    *dummy.DummyServer
 	hub            *ws.Hub
 	cacheScheduler *scheduler.CacheRefreshScheduler
 )
@@ -56,7 +58,10 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 		cacheScheduler.Stop()
 	}
 
-	// Stop FIX session
+	// Stop FIX session or dummy server
+	if dummyServer != nil {
+		dummyServer.Stop()
+	}
 	if fixApp != nil && fixApp.Initiator != nil {
 		fixApp.Initiator.Stop()
 	}
@@ -147,23 +152,34 @@ func main() {
 	fixApp.DB = &fiberServer.DB
 	fixApp.Publisher = cache.NewPublisher()
 
-	// Start FIX session
-	fixStarted := make(chan error, 1)
-	go func() {
-		err := fixApp.StartFIX()
-		fixStarted <- err
-	}()
+	// Check if dummy server mode is enabled
+	useDummyServer := os.Getenv("USE_DUMMY_SERVER") == "true"
 
-	// Wait for FIX to start or timeout
-	select {
-	case err := <-fixStarted:
-		if err != nil {
-			log.Fatalf("Failed to start FIX session: %v", err)
+	if useDummyServer {
+		// Start dummy server for simulated market data
+		log.Println("Starting dummy server for simulated market data...")
+		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache)
+		dummyServer.Start(context.Background())
+		log.Println("Dummy server started successfully")
+	} else {
+		// Start FIX session for real market data
+		fixStarted := make(chan error, 1)
+		go func() {
+			err := fixApp.StartFIX()
+			fixStarted <- err
+		}()
+
+		// Wait for FIX to start or timeout
+		select {
+		case err := <-fixStarted:
+			if err != nil {
+				log.Fatalf("Failed to start FIX session: %v", err)
+			}
+			log.Println("FIX session started successfully")
+			// Note: Symbol subscriptions are now handled automatically in OnLogon callback
+		case <-time.After(FixStartTimeout):
+			log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 		}
-		log.Println("FIX session started successfully")
-		// Note: Symbol subscriptions are now handled automatically in OnLogon callback
-	case <-time.After(FixStartTimeout):
-		log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 	}
 
 	// Create a done channel to signal when the shutdown is complete

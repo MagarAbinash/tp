@@ -23,3 +23,12 @@ type TickDataEnriched struct {
 	Bar       Bar             `json:"bar"`
 	Timestamp time.Time       `json:"t"`
 }
+
+// CurrentPrice represents the current bid/ask price for a symbol.
+type CurrentPrice struct {
+	SymbolID  int             `json:"symbolID"`
+	Symbol    string          `json:"symbol"`
+	Bid       decimal.Decimal `json:"bid"`
+	Ask       decimal.Decimal `json:"ask"`
+	Timestamp time.Time       `json:"timestamp"`
+}

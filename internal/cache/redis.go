@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/shopspring/decimal"
 )
 
 // Service represents a service that interacts with Redis cache.
@@ -61,6 +62,17 @@ type Service interface {
 
 	// Resolved parameters cache operations
 	GetResolvedParams(ctx context.Context, accountID, symbolID int) *models.ResolvedAccountParams
+
+	// Symbol price cache operations (for dummy trading)
+	SetCurrentPrice(ctx context.Context, price *models.CurrentPrice) error
+	SetCurrentPriceFromTick(ctx context.Context, tick *models.TickDataEnriched) error
+	GetCurrentPriceByID(ctx context.Context, symbolID int) *models.CurrentPrice
+	GetCurrentPriceByName(ctx context.Context, symbol string) *models.CurrentPrice
+	GetBidByID(ctx context.Context, symbolID int) decimal.Decimal
+	GetAskByID(ctx context.Context, symbolID int) decimal.Decimal
+	GetBidByName(ctx context.Context, symbol string) decimal.Decimal
+	GetAskByName(ctx context.Context, symbol string) decimal.Decimal
+	DeletePrice(ctx context.Context, symbolID int, symbol string) error
 }
 
 type service struct {
