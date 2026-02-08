@@ -547,7 +547,10 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.SymbolAdmin"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.SymbolAdmin"
+                            }
                         }
                     }
                 ],
@@ -555,7 +558,10 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.SymbolAdmin"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.SymbolAdmin"
+                            }
                         }
                     },
                     "400": {

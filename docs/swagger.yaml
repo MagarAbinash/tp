@@ -614,14 +614,18 @@ paths:
         name: symbol
         required: true
         schema:
-          $ref: '#/definitions/models.SymbolAdmin'
+          items:
+            $ref: '#/definitions/models.SymbolAdmin'
+          type: array
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.SymbolAdmin'
+            items:
+              $ref: '#/definitions/models.SymbolAdmin'
+            type: array
         "400":
           description: Bad Request
           schema:
