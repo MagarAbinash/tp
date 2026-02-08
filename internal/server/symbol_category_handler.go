@@ -126,6 +126,8 @@ func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
 		return utils.DBError(c, err)
 	}
 
+	_ = s.Cache.SetSymbolCategory(c.Context(), res)
+
 	return c.JSON(res)
 }
 
@@ -153,6 +155,8 @@ func (s *FiberServer) DeleteSymbolCategory(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	_ = s.Cache.RemoveSymbolCategory(c.Context(), id)
 
 	return c.JSON(res)
 }
