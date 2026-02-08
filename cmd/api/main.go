@@ -4,6 +4,7 @@ import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/dummy"
 	"centroid-pricing/internal/fix"
+	"centroid-pricing/internal/models"
 	"centroid-pricing/internal/params"
 	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
@@ -125,19 +126,30 @@ func main() {
 	paramsResolver := params.NewResolver(fiberServer.Cache, paramsClient)
 	hub = ws.NewHub(fiberServer.Cache, paramsResolver)
 
-	ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+	// Check if dummy server mode is enabled (must check early to skip DB-write operations)
+	useDummyServer := os.Getenv("USE_DUMMY_SERVER") == "true"
 
-	// Pre-populate cache with symbols and categories from database
+	// Pre-populate cache with symbols and categories from database (read-only, needed for both modes)
 	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
 
-	// Start cache refresh scheduler (runs daily at 4:00 AM)
-	cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
-	if err := cacheScheduler.Start(); err != nil {
-		log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
-	}
+	if useDummyServer {
+		// Dummy mode: Skip database write operations
+		log.Println("[DummyMode] Running in dummy server mode - database write operations disabled")
 
-	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
-	defer tickPool.Stop()
+		// Use dummy minute bar function that returns nil (no DB access)
+		ws.GetLastMinuteBar = func(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error) {
+			return nil, nil
+		}
+	} else {
+		// Normal mode: Set up database-dependent operations
+		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+
+		// Start cache refresh scheduler (runs daily at 4:00 AM)
+		cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
+		if err := cacheScheduler.Start(); err != nil {
+			log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
+		}
+	}
 
 	// Start Hub
 	go hub.Run()
@@ -145,23 +157,24 @@ func main() {
 	// Register routes with handlers
 	fiberServer.RegisterFiberRoutes(hub)
 
-	// Set WSHub in fixApp
-	fixApp.WSHub = hub
-	fixApp.TickWorker = tickPool
-	fixApp.Cache = fiberServer.Cache
-	fixApp.DB = &fiberServer.DB
-	fixApp.Publisher = cache.NewPublisher()
-
-	// Check if dummy server mode is enabled
-	useDummyServer := os.Getenv("USE_DUMMY_SERVER") == "true"
-
 	if useDummyServer {
-		// Start dummy server for simulated market data
+		// Start dummy server for simulated market data (no DB writes)
 		log.Println("Starting dummy server for simulated market data...")
 		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache)
 		dummyServer.Start(context.Background())
-		log.Println("Dummy server started successfully")
+		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {
+		// Set up FIX with tick worker (writes to DB)
+		tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
+		defer tickPool.Stop()
+
+		// Set WSHub in fixApp
+		fixApp.WSHub = hub
+		fixApp.TickWorker = tickPool
+		fixApp.Cache = fiberServer.Cache
+		fixApp.DB = &fiberServer.DB
+		fixApp.Publisher = cache.NewPublisher()
+
 		// Start FIX session for real market data
 		fixStarted := make(chan error, 1)
 		go func() {

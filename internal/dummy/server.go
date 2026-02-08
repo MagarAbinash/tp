@@ -23,11 +23,12 @@ const (
 
 // DummyServer simulates market data and broadcasts to the websocket hub
 type DummyServer struct {
-	WSHub    *ws.Hub
-	Cache    cache.Service
-	done     chan struct{}
-	symbols  map[int]*SymbolState
-	symbolMu sync.RWMutex
+	WSHub     *ws.Hub
+	Cache     cache.Service
+	Publisher cache.Publisher
+	done      chan struct{}
+	symbols   map[int]*SymbolState
+	symbolMu  sync.RWMutex
 }
 
 // SymbolState tracks the current price state for a symbol
@@ -49,10 +50,11 @@ type SymbolState struct {
 // NewDummyServer creates a new dummy server instance
 func NewDummyServer(hub *ws.Hub, cacheService cache.Service) *DummyServer {
 	return &DummyServer{
-		WSHub:   hub,
-		Cache:   cacheService,
-		done:    make(chan struct{}),
-		symbols: make(map[int]*SymbolState),
+		WSHub:     hub,
+		Cache:     cacheService,
+		Publisher: cache.NewPublisher(),
+		done:      make(chan struct{}),
+		symbols:   make(map[int]*SymbolState),
 	}
 }
 
@@ -147,6 +149,13 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 		if d.Cache != nil {
 			if err := d.Cache.SetCurrentPriceFromTick(ctx, &tickData); err != nil {
 				log.Printf("[DummyServer] Failed to cache price for %s: %v", state.Symbol, err)
+			}
+		}
+
+		// Publish tick data to Redis Pub/Sub channel (for trading service subscribers)
+		if d.Publisher != nil {
+			if err := d.Publisher.PublishTickData(ctx, state.Symbol, tickData); err != nil {
+				log.Printf("[DummyServer] Failed to publish tick data for %s: %v", state.Symbol, err)
 			}
 		}
 
