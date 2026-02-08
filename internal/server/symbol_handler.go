@@ -276,8 +276,8 @@ func (s *FiberServer) DeleteSymbolParam(c *fiber.Ctx) error {
 // @Description  Adds a new symbol to a category (admin only)
 // @Tags         symbol-categories
 // @Produce      json
-// @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
-// @Success      200       {object}  models.SymbolAdmin
+// @Param        symbol  body      []models.SymbolAdmin  true  "Symbol"
+// @Success      200       {object}  []models.SymbolAdmin
 // @Failure      400       {object}  map[string]string
 // @Failure      401       {object}  map[string]string
 // @Failure      403       {object}  map[string]string
@@ -285,12 +285,12 @@ func (s *FiberServer) DeleteSymbolParam(c *fiber.Ctx) error {
 // @Security     Bearer
 // @Router       /api/symbol-categories/add-symbol [post]
 func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
-	var symbol models.SymbolAdmin
-	if err := c.BodyParser(&symbol); err != nil {
+	var symbols []models.SymbolAdmin
+	if err := c.BodyParser(&symbols); err != nil {
 		return utils.BodyParserError(c, err)
 	}
 
-	res, err := s.DB.AddSymbolToCategory(symbol)
+	res, err := s.DB.AddSymbolToCategory(symbols)
 	if err != nil {
 		return utils.DBError(c, err)
 	}

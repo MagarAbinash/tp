@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -84,33 +86,81 @@ func (s *service) GetSymbolCategoryByID(id int) (models.SymbolCategory, error) {
 	return category, nil
 }
 
-func (s *service) AddSymbolToCategory(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.SymbolAdmin, error) {
+	if len(symbols) == 0 {
+		return nil, fmt.Errorf("no symbols provided")
+	}
+
 	tx, err := s.db.BeginTx(context.Background(), nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 
-	querySymbol := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	// Build bulk insert query for symbols
+	querySymbol := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours) VALUES `
+	var args []interface{}
+	placeholders := []string{}
 
-	result, err := tx.Exec(querySymbol, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize, symbol.Digit, symbol.QuoteCCY, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours)
+	for _, symbol := range symbols {
+		placeholders = append(placeholders, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+		args = append(args, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize,
+			symbol.Digit, symbol.QuoteCCY, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours)
+	}
+
+	querySymbol += strings.Join(placeholders, ", ")
+
+	result, err := tx.Exec(querySymbol, args...)
 	if err != nil {
 		return nil, err
 	}
-	id, err := result.LastInsertId()
+
+	// Get the first inserted ID
+	firstID, err := result.LastInsertId()
 	if err != nil {
 		return nil, err
 	}
 
-	// archived previous symbol parameter if exists
-	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
-	_, err = tx.Exec(archiveQuery, time.Now(), id)
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return nil, err
 	}
 
-	insertSymbolParamQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?)`
-	_, err = tx.Exec(insertSymbolParamQuery, id, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	// Archive previous symbol parameters for all inserted symbols
+	symbolIDs := make([]interface{}, rowsAffected)
+	for i := int64(0); i < rowsAffected; i++ {
+		symbolIDs[i] = firstID + i
+	}
+
+	if len(symbolIDs) > 0 {
+		archivePlaceholders := strings.Repeat("?,", len(symbolIDs))
+		archivePlaceholders = strings.TrimSuffix(archivePlaceholders, ",")
+		archiveQuery := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND archived_at IS NULL`, archivePlaceholders)
+
+		archiveArgs := []interface{}{time.Now()}
+		archiveArgs = append(archiveArgs, symbolIDs...)
+
+		_, err = tx.Exec(archiveQuery, archiveArgs...)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Bulk insert symbol parameters
+	insertSymbolParamQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES `
+	var paramArgs []interface{}
+	paramPlaceholders := []string{}
+
+	for i, symbol := range symbols {
+		symbolID := firstID + int64(i)
+		paramPlaceholders = append(paramPlaceholders, "(?, ?, ?, ?, ?, ?, ?)")
+		paramArgs = append(paramArgs, symbolID, symbol.Leverage, symbol.Commission,
+			symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	}
+
+	insertSymbolParamQuery += strings.Join(paramPlaceholders, ", ")
+
+	_, err = tx.Exec(insertSymbolParamQuery, paramArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -119,8 +169,14 @@ func (s *service) AddSymbolToCategory(symbol models.SymbolAdmin) (*models.Symbol
 		return nil, err
 	}
 
-	symbol.ID = int(id)
-	return &symbol, nil
+	// Update symbols with their IDs
+	updatedSymbols := make([]models.SymbolAdmin, len(symbols))
+	for i := range symbols {
+		updatedSymbols[i] = symbols[i]
+		updatedSymbols[i].ID = int(firstID + int64(i))
+	}
+
+	return updatedSymbols, nil
 }
 
 // SymbolRepository interface for symbol repository
