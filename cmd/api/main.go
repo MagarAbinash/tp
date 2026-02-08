@@ -134,9 +134,7 @@ func main() {
 	if useDummyServer {
 		// Dummy mode: Skip database write operations
 		log.Println("[DummyMode] Running in dummy server mode - database write operations disabled")
-
-		// Use dummy server's bar generator for minute bar data (for charts)
-		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
+		// Note: ws.GetLastMinuteBar will be set after dummy server is created
 	} else {
 		// Normal mode: Set up database-dependent operations
 		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
@@ -159,6 +157,10 @@ func main() {
 		log.Println("Starting dummy server for simulated market data...")
 		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache, fiberServer.DB)
 		dummyServer.Start(context.Background())
+
+		// Set up bar generator for chart data (must be AFTER server creation)
+		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
+
 		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {
 		// Set up FIX with tick worker (writes to DB)
