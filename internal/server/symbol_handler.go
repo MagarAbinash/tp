@@ -302,16 +302,47 @@ type SymbolIDs []int
 // @Failure      403       {object}  map[string]string
 // @Failure      500       {object}  map[string]string
 // @Security     Bearer
-// @Router       /api/symbol-categories/delete-symbol [delete]
+// @Router       /api/symbol-categories/:symbol_category_id/delete-symbol [delete]
 func (s *FiberServer) DeleteSymbolFromCategory(c *fiber.Ctx) error {
 	var symbolIDs SymbolIDs
 	if err := c.BodyParser(&symbolIDs); err != nil {
 		return utils.BodyParserError(c, err)
 	}
 
-	err := s.DB.DeleteSymbolFromCategory(symbolIDs)
+	categoryID, err := utils.ParseIntParam(c, "symbol_category_id")
+	if err != nil {
+		return utils.PathParamError(c, err)
+	}
+
+	err = s.DB.DeleteSymbolFromCategory(symbolIDs, categoryID)
 	if err != nil {
 		return utils.DBError(c, err)
 	}
 	return c.JSON(fiber.Map{"message": "Symbol deleted successfully"})
+}
+
+// UpdateAdminSymbol godoc
+// @Summary      Update a symbol (admin)
+// @Description  Updates a symbol (admin only)
+// @Tags         admin-symbols
+// @Produce      json
+// @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
+// @Success      200       {object}  models.SymbolAdmin
+// @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Security     Bearer
+// @Router       /api/admin/symbols/{symbol_id} [put]
+func (s *FiberServer) UpdateAdminSymbol(c *fiber.Ctx) error {
+	var symbol models.SymbolAdmin
+	if err := c.BodyParser(&symbol); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	res, err := s.DB.UpdateAdminSymbol(symbol)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+	return c.JSON(res)
 }

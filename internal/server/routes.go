@@ -50,7 +50,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	protected.Put("/symbol-categories/:symbol_category_id", adminOnly, s.UpdateSymbolCategory)
 	protected.Delete("/symbol-categories/:symbol_category_id", adminOnly, s.DeleteSymbolCategory)
 	protected.Post("/symbol-categories/add-symbol", adminOnly, s.AddSymbolToCategory)
-	protected.Post("/symbol-categories/delete-symbol", adminOnly, s.DeleteSymbolFromCategory)
+	protected.Delete("/symbol-categories/:symbol_category_id/delete-symbol", adminOnly, s.DeleteSymbolFromCategory)
 
 	// Symbol Routes
 	protected.Get("/symbols", s.GetSymbols)
@@ -62,6 +62,7 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 	protected.Get("/admin/symbols/category/:category_id", adminOnly, s.GetAdminCategorySymbols)
 	protected.Get("/admin/symbols/:symbol_id", adminOnly, s.GetAdminSymbolByID)
 	protected.Post("/admin/symbols/:symbol_id/parameter", adminOnly, s.AddSymbolParameter)
+	protected.Put("/admin/symbols/:symbol_id", adminOnly, s.UpdateAdminSymbol)
 	protected.Delete("/admin/symbols/:symbol_id/parameters/:symbol_parameter_id", adminOnly, s.DeleteSymbolParam)
 
 	// Minute Bar Routes

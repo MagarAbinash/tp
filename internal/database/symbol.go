@@ -134,10 +134,11 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 
 		archivePlaceholders := strings.Repeat("?,", len(symbolIDs))
 		archivePlaceholders = strings.TrimSuffix(archivePlaceholders, ",")
-		archiveQuery := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND archived_at IS NULL`, archivePlaceholders)
+		archiveQuery := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND category_id = ? AND archived_at IS NULL`, archivePlaceholders)
 
 		archiveArgs := []interface{}{time.Now()}
 		archiveArgs = append(archiveArgs, symbolIDs...)
+		archiveArgs = append(archiveArgs, symbols[0].CategoryID)
 
 		_, err = tx.Exec(archiveQuery, archiveArgs...)
 		if err != nil {
@@ -170,7 +171,7 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 	return symbols, nil
 }
 
-func (s *service) DeleteSymbolFromCategory(symbolIDs []int) error {
+func (s *service) DeleteSymbolFromCategory(symbolIDs []int, categoryID int) error {
 	if len(symbolIDs) == 0 {
 		return fmt.Errorf("no symbol IDs provided")
 	}
@@ -186,7 +187,7 @@ func (s *service) DeleteSymbolFromCategory(symbolIDs []int) error {
 	placeholders = strings.TrimSuffix(placeholders, ",")
 
 	// Archive symbol category relations
-	query := fmt.Sprintf(`UPDATE symbol_category_relation SET archived_at = ? WHERE symbol_id IN (%s) AND archived_at IS NULL`, placeholders)
+	query := fmt.Sprintf(`UPDATE symbol_category_relation SET archived_at = ? WHERE symbol_id IN (%s) AND category_id = %d AND archived_at IS NULL`, placeholders, categoryID)
 	args := []interface{}{time.Now()}
 	for _, id := range symbolIDs {
 		args = append(args, id)
@@ -205,7 +206,7 @@ func (s *service) DeleteSymbolFromCategory(symbolIDs []int) error {
 	}
 
 	// Archive symbol parameters
-	querySymbolParam := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND archived_at IS NULL`, placeholders)
+	querySymbolParam := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND category_id = %d AND archived_at IS NULL`, placeholders, categoryID)
 	argsSymbolParam := []interface{}{time.Now()}
 	for _, id := range symbolIDs {
 		argsSymbolParam = append(argsSymbolParam, id)
@@ -233,7 +234,7 @@ func (s *service) DeleteSymbolFromCategory(symbolIDs []int) error {
 func (s *service) GetSymbols() ([]models.Symbol, error) {
 	var res []models.Symbol
 
-	query := `SELECT s.*, scr.category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	query := `SELECT s.*, COALESCE(scr.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
 	FROM symbol s 
 	LEFT JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
 	LEFT JOIN ( 
@@ -271,7 +272,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	var symbol models.Symbol
 
-	query := `SELECT s.*, scr.category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	query := `SELECT s.*, COALESCE(scr.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
 	FROM symbol s 
 	LEFT JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
 	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ?
@@ -295,7 +296,7 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 	var res []models.Symbol
 
-	query := `SELECT s.*, scr.category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	query := `SELECT s.*, COALESCE(scr.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
 	FROM symbol s 
 	INNER JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
 	LEFT JOIN ( 
@@ -433,6 +434,40 @@ func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin,
 	return res, nil
 }
 
+func (s *service) UpdateAdminSymbol(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	// update symbol
+	updateQuery := `UPDATE symbol SET contract_size = ?, digit = ? WHERE id = ?`
+	_, err = tx.Exec(updateQuery, symbol.ContractSize, symbol.Digit, symbol.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// update symbol parameter
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND category_id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID, symbol.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+
+	// insert new symbol parameter
+	insertQuery := `INSERT INTO symbol_parameter (symbol_id, category_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = tx.Exec(insertQuery, symbol.ID, symbol.CategoryID, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &symbol, nil
+}
+
 func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
 	tx, err := s.db.BeginTx(context.Background(), nil)
 	if err != nil {
@@ -440,8 +475,8 @@ func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolA
 	}
 	defer tx.Rollback()
 	// archived previous symbol parameter if exists
-	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
-	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID)
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND category_id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID, symbol.CategoryID)
 	if err != nil {
 		return nil, err
 	}
