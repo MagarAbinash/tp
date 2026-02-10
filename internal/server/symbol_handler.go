@@ -49,25 +49,16 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 		return c.JSON(symbols)
 	}
 
-	group := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
-	if len(group) == 0 {
+	symbolGroup := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
+	if len(symbolGroup) == 0 {
 		return c.JSON(symbols)
 	}
 
 	var finalSymbols []models.Symbol
-	for _, v := range group {
-		if len(v.Symbols) == 0 {
-			categorySymbols := s.Cache.GetSymbolsByCategoryID(ctx, v.SymbolCategoryID)
-			if categorySymbols != nil {
-				finalSymbols = append(finalSymbols, categorySymbols...)
-			}
-		} else {
-			for _, sym := range v.Symbols {
-				symbol := s.Cache.GetSymbolByID(ctx, sym.SymbolID)
-				if symbol != nil {
-					finalSymbols = append(finalSymbols, *symbol)
-				}
-			}
+	for _, v := range symbolGroup {
+		symbol := s.Cache.GetSymbolByID(ctx, v.SymbolID)
+		if symbol != nil {
+			finalSymbols = append(finalSymbols, *symbol)
 		}
 	}
 

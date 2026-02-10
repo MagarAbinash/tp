@@ -58,7 +58,7 @@ type Service interface {
 	GetAccountParameter(ctx context.Context, accountID int) *models.AccountParameter
 	GetAccountSymbolParameter(ctx context.Context, accountID, symbolID int) *models.AccountSymbolParameter
 	GetAccountSymbolParameters(ctx context.Context, accountID int) []models.AccountSymbolParameter
-	GetAccountSymbolGroup(ctx context.Context, groupID int) []models.GroupSymbolCategory
+	GetAccountSymbolGroup(ctx context.Context, groupID int) []models.SymbolGroup
 
 	// Resolved parameters cache operations
 	GetResolvedParams(ctx context.Context, accountID, symbolID int) *models.ResolvedAccountParams

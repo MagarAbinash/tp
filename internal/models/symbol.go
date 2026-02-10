@@ -29,7 +29,7 @@ type Symbol struct {
 	ID              int             `json:"id"`
 	SymbolID        int             `json:"symbol_id"`
 	Symbol          string          `json:"symbol"`
-	CategoryID      int             `json:"category_id"`
+	CategoryID      *int            `json:"category_id"`
 	Description     *string         `json:"symbol_description"`
 	ContractSize    int             `json:"contract_size"`
 	Digit           int             `json:"digits"`

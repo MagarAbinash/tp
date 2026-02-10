@@ -79,7 +79,9 @@ func (s *service) SetAllSymbols(ctx context.Context, symbols []models.Symbol) er
 	categoryMap := make(map[int][]models.Symbol)
 	for _, symbol := range symbols {
 		_ = s.SetSymbol(ctx, symbol)
-		categoryMap[symbol.CategoryID] = append(categoryMap[symbol.CategoryID], symbol)
+		if symbol.CategoryID != nil {
+			categoryMap[*symbol.CategoryID] = append(categoryMap[*symbol.CategoryID], symbol)
+		}
 	}
 
 	// Cache symbols by category
