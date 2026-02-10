@@ -612,6 +612,13 @@ const docTemplate = `{
                 "summary": "Delete a symbol from category",
                 "parameters": [
                     {
+                        "type": "integer",
+                        "description": "Symbol Category ID",
+                        "name": "symbol_category_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
                         "description": "Symbol IDs",
                         "name": "symbol_ids",
                         "in": "body",
@@ -622,13 +629,6 @@ const docTemplate = `{
                                 "type": "integer"
                             }
                         }
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Symbol Category ID",
-                        "name": "symbol_category_id",
-                        "in": "path",
-                        "required": true
                     }
                 ],
                 "responses": {

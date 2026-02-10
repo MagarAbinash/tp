@@ -528,6 +528,11 @@ paths:
     delete:
       description: Deletes a symbol from a category (admin only)
       parameters:
+      - description: Symbol Category ID
+        in: path
+        name: symbol_category_id
+        required: true
+        type: integer
       - description: Symbol IDs
         in: body
         name: symbol_ids
@@ -536,11 +541,6 @@ paths:
           items:
             type: integer
           type: array
-      - description: Symbol Category ID
-        in: path
-        name: symbol_category_id
-        required: true
-        type: integer
       produces:
       - application/json
       responses:

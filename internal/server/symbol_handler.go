@@ -295,8 +295,8 @@ type SymbolIDs []int
 // @Description  Deletes a symbol from a category (admin only)
 // @Tags         symbol-categories
 // @Produce      json
-// @Param        symbol_ids  body      SymbolIDs  true  "Symbol IDs"
 // @Param        symbol_category_id  path      int  true  "Symbol Category ID"
+// @Param        symbol_ids  body      SymbolIDs  true  "Symbol IDs"
 // @Success      200       {object}  map[string]string
 // @Failure      400       {object}  map[string]string
 // @Failure      401       {object}  map[string]string
