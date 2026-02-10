@@ -248,6 +248,76 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "put": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Updates a symbol (admin only)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin-symbols"
+                ],
+                "summary": "Update a symbol (admin)",
+                "parameters": [
+                    {
+                        "description": "Symbol",
+                        "name": "symbol",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SymbolAdmin"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SymbolAdmin"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/admin/symbols/{symbol_id}/parameter": {
@@ -525,42 +595,49 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/symbol-categories/add-symbol": {
-            "post": {
+        "/api/symbol-categories/:symbol_category_id/delete-symbol": {
+            "delete": {
                 "security": [
                     {
                         "Bearer": []
                     }
                 ],
-                "description": "Adds a new symbol to a category (admin only)",
+                "description": "Deletes a symbol from a category (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "symbol-categories"
                 ],
-                "summary": "Add a symbol to category",
+                "summary": "Delete a symbol from category",
                 "parameters": [
                     {
-                        "description": "Symbol",
-                        "name": "symbol",
+                        "description": "Symbol IDs",
+                        "name": "symbol_ids",
                         "in": "body",
                         "required": true,
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/models.SymbolAdmin"
+                                "type": "integer"
                             }
                         }
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Symbol Category ID",
+                        "name": "symbol_category_id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.SymbolAdmin"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
                             }
                         }
                     },
@@ -603,31 +680,31 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/symbol-categories/delete-symbol": {
-            "delete": {
+        "/api/symbol-categories/add-symbol": {
+            "post": {
                 "security": [
                     {
                         "Bearer": []
                     }
                 ],
-                "description": "Deletes a symbol from a category (admin only)",
+                "description": "Adds a new symbol to a category (admin only)",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "symbol-categories"
                 ],
-                "summary": "Delete a symbol from category",
+                "summary": "Add a symbol to category",
                 "parameters": [
                     {
-                        "description": "Symbol IDs",
-                        "name": "symbol_ids",
+                        "description": "Symbol",
+                        "name": "symbol",
                         "in": "body",
                         "required": true,
                         "schema": {
                             "type": "array",
                             "items": {
-                                "type": "integer"
+                                "$ref": "#/definitions/models.SymbolAdmin"
                             }
                         }
                     }
@@ -636,9 +713,9 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.SymbolAdmin"
                             }
                         }
                     },

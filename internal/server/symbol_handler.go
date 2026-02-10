@@ -296,6 +296,7 @@ type SymbolIDs []int
 // @Tags         symbol-categories
 // @Produce      json
 // @Param        symbol_ids  body      SymbolIDs  true  "Symbol IDs"
+// @Param        symbol_category_id  path      int  true  "Symbol Category ID"
 // @Success      200       {object}  map[string]string
 // @Failure      400       {object}  map[string]string
 // @Failure      401       {object}  map[string]string

@@ -257,6 +257,51 @@ paths:
       summary: Get symbol by ID (admin)
       tags:
       - admin-symbols
+    put:
+      description: Updates a symbol (admin only)
+      parameters:
+      - description: Symbol
+        in: body
+        name: symbol
+        required: true
+        schema:
+          $ref: '#/definitions/models.SymbolAdmin'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SymbolAdmin'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - Bearer: []
+      summary: Update a symbol (admin)
+      tags:
+      - admin-symbols
   /api/admin/symbols/{symbol_id}/parameter:
     post:
       description: Adds a new symbol parameter (admin only)
@@ -479,6 +524,61 @@ paths:
       summary: Add a symbol category
       tags:
       - symbol-categories
+  /api/symbol-categories/:symbol_category_id/delete-symbol:
+    delete:
+      description: Deletes a symbol from a category (admin only)
+      parameters:
+      - description: Symbol IDs
+        in: body
+        name: symbol_ids
+        required: true
+        schema:
+          items:
+            type: integer
+          type: array
+      - description: Symbol Category ID
+        in: path
+        name: symbol_category_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - Bearer: []
+      summary: Delete a symbol from category
+      tags:
+      - symbol-categories
   /api/symbol-categories/{symbol_category_id}:
     delete:
       consumes:
@@ -653,56 +753,6 @@ paths:
       security:
       - Bearer: []
       summary: Add a symbol to category
-      tags:
-      - symbol-categories
-  /api/symbol-categories/delete-symbol:
-    delete:
-      description: Deletes a symbol from a category (admin only)
-      parameters:
-      - description: Symbol IDs
-        in: body
-        name: symbol_ids
-        required: true
-        schema:
-          items:
-            type: integer
-          type: array
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - Bearer: []
-      summary: Delete a symbol from category
       tags:
       - symbol-categories
   /api/symbols:
