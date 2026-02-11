@@ -127,8 +127,23 @@ func (s *service) GetMinuteBars(ctx context.Context, symbolID int, start, end ti
 }
 
 // GetLatestMinuteBars retrieves the latest N bars per symbol
+// GetLatestMinuteBars retrieves the latest N bars per symbol
 func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int, tf string) (*models.MinuteBarResponse, error) {
-	const q = `
+	// Parse the timeframe
+	minutes, err := parseTimeframeToMinutes(tf)
+	if err != nil {
+		// Fallback to 1m if invalid
+		minutes = 1
+	}
+
+	var bars models.MinuteBarResponse
+	bars.SymbolID = symbolID
+	bars.Limit = limit
+	bars.TimeFrame = tf
+	bars.EndTimeUsed = before
+
+	if minutes <= 1 {
+		const q = `
 		SELECT timestamp, open_bid, high_bid, low_bid, close_bid, volume
 		FROM minute_bars
 		WHERE symbol_id = ?
@@ -137,30 +152,95 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 		LIMIT ?
 	`
 
-	rows, err := s.db.Query(q, symbolID, before, limit)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get minute bars: %w", err)
-	}
-	defer rows.Close()
-
-	var bars models.MinuteBarResponse
-	for rows.Next() {
-		var bar models.ResponseBar
-		if err := rows.Scan(
-			&bar.Timestamp,
-			&bar.Open,
-			&bar.High,
-			&bar.Low,
-			&bar.Close,
-			&bar.Volume,
-		); err != nil {
-			return nil, fmt.Errorf("failed to scan row: %w", err)
+		rows, err := s.db.Query(q, symbolID, before, limit)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get minute bars: %w", err)
 		}
-		bars.Bars = append(bars.Bars, bar)
-	}
+		defer rows.Close()
 
-	if err := rows.Err(); err != nil {
-		return nil, err
+		for rows.Next() {
+			var bar models.ResponseBar
+			if err := rows.Scan(
+				&bar.Timestamp,
+				&bar.Open,
+				&bar.High,
+				&bar.Low,
+				&bar.Close,
+				&bar.Volume,
+			); err != nil {
+				return nil, fmt.Errorf("failed to scan row: %w", err)
+			}
+			bars.Bars = append(bars.Bars, bar)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	} else {
+		// Aggregated logic for strict timeframes > 1m
+		window := int64(minutes * 60)
+
+		// Optimization: Efficient query using derived table for aggregation boundaries
+		// We use DIV to bucket timestamps, then aggregate.
+		// Note: We need OPEN from the earliest bar in the bucket and CLOSE from the latest.
+		// We join back to the original table to get these specific values.
+
+		fullQuery := `
+			SELECT
+				FROM_UNIXTIME(agg.bucket_val * ?) as ts_bucket,
+				b_open.open_bid,
+				agg.high,
+				agg.low,
+				b_close.close_bid,
+				agg.vol
+			FROM (
+				SELECT
+					(UNIX_TIMESTAMP(timestamp) DIV ?) as bucket_val,
+					MIN(timestamp) as min_ts,
+					MAX(timestamp) as max_ts,
+					MAX(high_bid) as high,
+					MIN(low_bid) as low,
+					SUM(volume) as vol
+				FROM minute_bars
+				WHERE symbol_id = ? AND timestamp < ?
+				GROUP BY bucket_val
+				ORDER BY bucket_val DESC
+				LIMIT ?
+			) agg
+			JOIN minute_bars b_open ON b_open.symbol_id = ? AND b_open.timestamp = agg.min_ts
+			JOIN minute_bars b_close ON b_close.symbol_id = ? AND b_close.timestamp = agg.max_ts
+			ORDER BY ts_bucket DESC
+		`
+
+		rows, err := s.db.Query(fullQuery,
+			window,           // For outer select timestamp conversion
+			window,           // For inner group by
+			symbolID, before, // Where clause
+			limit,    // Limit
+			symbolID, // Join Open
+			symbolID, // Join Close
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get aggregated bars: %w", err)
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var bar models.ResponseBar
+			if err := rows.Scan(
+				&bar.Timestamp,
+				&bar.Open,
+				&bar.High,
+				&bar.Low,
+				&bar.Close,
+				&bar.Volume,
+			); err != nil {
+				return nil, fmt.Errorf("failed to scan aggregated row: %w", err)
+			}
+			bars.Bars = append(bars.Bars, bar)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 
 	length := len(bars.Bars)
@@ -168,11 +248,7 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 		return nil, nil
 	}
 
-	bars.SymbolID = symbolID
-	bars.Limit = limit
 	bars.LastBarTime = bars.Bars[length-1].Timestamp
-	bars.EndTimeUsed = before
-	bars.TimeFrame = tf
 
 	return &bars, nil
 }
