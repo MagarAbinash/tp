@@ -102,7 +102,7 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 	defer tx.Rollback()
 
 	// Build bulk insert query for symbols
-	querySymbol := `INSERT INTO symbol_category_relation (symbol_id, category_id) VALUES `
+	querySymbol := `INSERT IGNORE INTO symbol_category_relation (symbol_id, category_id) VALUES `
 	var args []interface{}
 	placeholders := []string{}
 
