@@ -339,17 +339,19 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
 	var res []models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
-	LEFT JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id`
+	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
+	INNER JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1`
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -375,17 +377,19 @@ func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
 func (s *service) GetAdminSymbolByID(id int) (models.SymbolAdmin, error) {
 	var symbol models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
-	LEFT JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id
+	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
+	INNER JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1
 	WHERE s.id = ?`
 
 	if err := s.db.QueryRow(query, id).Scan(
@@ -400,17 +404,19 @@ func (s *service) GetAdminSymbolByID(id int) (models.SymbolAdmin, error) {
 func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin, error) {
 	var res []models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
+	query := `SELECT s.id, s.symbol, scr.category_id, s.description, s.contract_size,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
 	INNER JOIN symbol_category_relation scr ON s.id = scr.symbol_id AND scr.archived_at IS NULL
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1
 	WHERE scr.category_id = ?`
 
 	rows, err := s.db.Query(query, categoryID)
