@@ -159,6 +159,9 @@ func (a *PricingApplication) FromAdmin(msg *quickfix.Message, sessionID quickfix
 }
 
 func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.SessionID) quickfix.MessageRejectError {
+	rawMsg := msg.String()
+	utils.LogInfo("!!! RAW APP MESSAGE RECEIVED !!!: %s", rawMsg) // This MUST print if it reaches here
+
 	msgType, err := msg.MsgType()
 	if err != nil {
 		log.Printf("[FromApp] Error getting message type: %v", err)
