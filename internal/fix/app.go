@@ -3,6 +3,7 @@ package fix
 import (
 	"centroid-pricing/internal/cache"
 	db "centroid-pricing/internal/database"
+	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"log"
@@ -164,7 +165,7 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 		return quickfix.NewMessageRejectError("Unable to get message type", 0, nil)
 	}
 
-	//log.Printf("[FIX][%s] Received MsgType: %s", sessionID.String(), msgType)
+	utils.LogInfo("[FIX][%s] Received MsgType: %s", sessionID.String(), msgType)
 
 	switch msgType {
 	case "W": // MarketDataSnapshotFullRefresh
