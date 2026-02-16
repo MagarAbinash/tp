@@ -161,7 +161,6 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
-	log.Println("😎 [MarketData] Received MarketDataIncrementalRefresh message")
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
 
 	noMDEntries, err := refresh.GetNoMDEntries()
@@ -183,6 +182,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		if err != nil {
 			// Fallback: Check if we can derive symbol from MDEntryID (Tag 278)
 			// entryID, _ := group.GetMDEntryID()
+			log.Printf("[MarketData] Failed to get symbol: %v", err)
 			continue
 		}
 
@@ -190,6 +190,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		// 0 = New, 1 = Change, 2 = Delete
 		action, _ := group.GetMDUpdateAction()
 		if action == enum.MDUpdateAction_DELETE {
+			log.Printf("[MarketData] Skipping delete for symbol: %s", symbol)
 			continue // Skip deletes for basic price streaming
 		}
 
@@ -231,14 +232,17 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 	for symbol, tickData := range updatedSymbols {
 		// Only publish if we actually have a valid price
 		if tickData.Bid.IsZero() && tickData.Ask.IsZero() {
+			log.Printf("[MarketData] Skipping publish for %s: No valid price", symbol)
 			continue
 		}
 
 		if a.TickWorker != nil {
+			log.Printf("[MarketData] Submitting tick data for %s", symbol)
 			a.TickWorker.Submit(worker.TickDataJob(*tickData))
 		}
 
 		if a.Publisher != nil {
+			log.Printf("[MarketData] Publishing tick data for %s", symbol)
 			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 
@@ -249,7 +253,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.WSHub != nil {
-			log.Println("✌️ [MarketData] Broadcasting market data for", symbol)
+			log.Println("[MarketData] Broadcasting market data for", symbol)
 			select {
 			case a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,

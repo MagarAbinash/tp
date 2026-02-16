@@ -168,11 +168,8 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 
 	switch msgType {
 	case "W":
-		log.Println("✅ ROUTING TO FULL REFRESH HANDLER (W)")
 		go a.HandleMarketData(msg)
 	case "X":
-		log.Println("✅ ROUTING TO INCREMENTAL REFRESH HANDLER (X)")
-		// Call synchronously for now to track exactly where it stops
 		a.onMarketDataIncrementalRefresh(msg)
 	case "Y":
 		log.Printf("⚠️ REQUEST REJECTED (Y): %s", msg.String())
