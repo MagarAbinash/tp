@@ -161,7 +161,6 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
-	// 1. Use the typed message for easier access to groups
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
 
 	noMDEntries, err := refresh.GetNoMDEntries()
@@ -170,50 +169,70 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		return
 	}
 
-	// Incremental updates often contain individual Bid or Ask updates.
-	// We group them by symbol so we can process full ticks.
-	updatesBySymbol := make(map[string]*models.TickDataEnriched)
+	// Use a map to track which symbols actually got updated in this packet
+	updatedSymbols := make(map[string]*models.TickDataEnriched)
 
 	for i := 0; i < noMDEntries.Len(); i++ {
 		group := noMDEntries.Get(i)
 
-		// Tag 55 is INSIDE the group for MsgType X
-		symbolField, err := group.GetSymbol()
+		// 1. Identify the Symbol
+		// In your logs, Tag 55 is present in the group.
+		// Note: Some providers use Tag 278 (MDEntryID) to map back to a symbol.
+		symbol, err := group.GetSymbol()
 		if err != nil {
+			// Fallback: Check if we can derive symbol from MDEntryID (Tag 278)
+			// entryID, _ := group.GetMDEntryID()
 			continue
 		}
-		symbol := symbolField
 
-		// Initialize tick object for this symbol if not already seen in this message
-		if _, exists := updatesBySymbol[symbol]; !exists {
-			tick := &models.TickDataEnriched{
+		// 2. Check the Action (Tag 279)
+		// 0 = New, 1 = Change, 2 = Delete
+		action, _ := group.GetMDUpdateAction()
+		if action == enum.MDUpdateAction_DELETE {
+			continue // Skip deletes for basic price streaming
+		}
+
+		// 3. Get or Create the Tick object for this symbol
+		tick, exists := updatedSymbols[symbol]
+		if !exists {
+			tick = &models.TickDataEnriched{
 				Symbol:    symbol,
 				Timestamp: time.Now(),
 			}
-			// Populate ID from cache
+			// Fetch metadata from cache
 			if a.Cache != nil {
 				if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
 					tick.ID = sym.ID
 				}
 			}
-			updatesBySymbol[symbol] = tick
+			updatedSymbols[symbol] = tick
 		}
 
-		// Get Price and Type
+		// 4. Extract Price and Type
 		px, _ := group.GetMDEntryPx()
+		// size, _ := group.GetMDEntrySize()
 		entryType, _ := group.GetMDEntryType()
+
+		// decimalPx := px.InexactFloat64()
+		// floatSize := size.InexactFloat64()
 
 		switch entryType {
 		case enum.MDEntryType_BID:
-			updatesBySymbol[symbol].Bid = px
+			tick.Bid = px
+			// tick.BidSize = floatSize // If your model supports it
 		case enum.MDEntryType_OFFER:
-			updatesBySymbol[symbol].Ask = px
+			tick.Ask = px
+			// tick.AskSize = floatSize // If your model supports it
 		}
 	}
 
-	// 2. Process the collected ticks
-	for symbol, tickData := range updatesBySymbol {
-		// Submit to workers and publish (Reuse your existing logic here)
+	// 5. Final Broadcast
+	for symbol, tickData := range updatedSymbols {
+		// Only publish if we actually have a valid price
+		if tickData.Bid.IsZero() && tickData.Ask.IsZero() {
+			continue
+		}
+
 		if a.TickWorker != nil {
 			a.TickWorker.Submit(worker.TickDataJob(*tickData))
 		}
@@ -222,7 +241,6 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 
-		// Broadcast to WS Hub
 		if a.WSHub != nil {
 			data, _ := json.Marshal(tickData)
 			a.WSHub.Broadcast <- ws.Message{RoomID: symbol, Data: data}
