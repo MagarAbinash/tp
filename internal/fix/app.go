@@ -169,6 +169,8 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 	switch msgType {
 	case "W": // MarketDataSnapshotFullRefresh
 		go a.HandleMarketData(msg)
+	case "X": // Add this case
+		go a.onMarketDataIncrementalRefresh(msg)
 	case "Y": // MarketDataRequestReject
 		log.Printf("[FIX] MarketDataRequestReject received: %s", msg.String())
 	default:

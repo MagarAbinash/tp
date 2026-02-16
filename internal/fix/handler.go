@@ -12,6 +12,7 @@ import (
 
 	"github.com/quickfixgo/enum"
 	"github.com/quickfixgo/field"
+	"github.com/quickfixgo/fix44/marketdataincrementalrefresh"
 	"github.com/quickfixgo/fix44/marketdatarequest"
 	"github.com/quickfixgo/quickfix"
 	"github.com/quickfixgo/tag"
@@ -155,6 +156,76 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 				RoomID: symbol,
 				Data:   data,
 			}
+		}
+	}
+}
+
+func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
+	// 1. Use the typed message for easier access to groups
+	refresh := marketdataincrementalrefresh.FromMessage(msg)
+
+	noMDEntries, err := refresh.GetNoMDEntries()
+	if err != nil {
+		log.Printf("[MarketData] Failed to get NoMDEntries: %v", err)
+		return
+	}
+
+	// Incremental updates often contain individual Bid or Ask updates.
+	// We group them by symbol so we can process full ticks.
+	updatesBySymbol := make(map[string]*models.TickDataEnriched)
+
+	for i := 0; i < noMDEntries.Len(); i++ {
+		group := noMDEntries.Get(i)
+
+		// Tag 55 is INSIDE the group for MsgType X
+		symbolField, err := group.GetSymbol()
+		if err != nil {
+			continue
+		}
+		symbol := symbolField
+
+		// Initialize tick object for this symbol if not already seen in this message
+		if _, exists := updatesBySymbol[symbol]; !exists {
+			tick := &models.TickDataEnriched{
+				Symbol:    symbol,
+				Timestamp: time.Now(),
+			}
+			// Populate ID from cache
+			if a.Cache != nil {
+				if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
+					tick.ID = sym.ID
+				}
+			}
+			updatesBySymbol[symbol] = tick
+		}
+
+		// Get Price and Type
+		px, _ := group.GetMDEntryPx()
+		entryType, _ := group.GetMDEntryType()
+
+		switch entryType {
+		case enum.MDEntryType_BID:
+			updatesBySymbol[symbol].Bid = px
+		case enum.MDEntryType_OFFER:
+			updatesBySymbol[symbol].Ask = px
+		}
+	}
+
+	// 2. Process the collected ticks
+	for symbol, tickData := range updatesBySymbol {
+		// Submit to workers and publish (Reuse your existing logic here)
+		if a.TickWorker != nil {
+			a.TickWorker.Submit(worker.TickDataJob(*tickData))
+		}
+
+		if a.Publisher != nil {
+			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
+		}
+
+		// Broadcast to WS Hub
+		if a.WSHub != nil {
+			data, _ := json.Marshal(tickData)
+			a.WSHub.Broadcast <- ws.Message{RoomID: symbol, Data: data}
 		}
 	}
 }
