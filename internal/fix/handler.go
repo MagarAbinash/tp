@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -161,8 +162,9 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
+	log.Printf("[MarketData] Received MarketDataIncrementalRefresh message: %s", msg.String())
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
-
+	log.Printf("[MarketData] MarketDataIncrementalRefresh message: %v", refresh)
 	noMDEntries, err := refresh.GetNoMDEntries()
 	if err != nil {
 		log.Printf("[MarketData] Failed to get NoMDEntries: %v", err)
@@ -176,14 +178,21 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		group := noMDEntries.Get(i)
 
 		// 1. Identify the Symbol
-		// In your logs, Tag 55 is present in the group.
-		// Note: Some providers use Tag 278 (MDEntryID) to map back to a symbol.
+		// Try Tag 55 first; fall back to deriving from MDEntryID (Tag 278)
 		symbol, err := group.GetSymbol()
 		if err != nil {
-			// Fallback: Check if we can derive symbol from MDEntryID (Tag 278)
-			// entryID, _ := group.GetMDEntryID()
-			log.Printf("[MarketData] Failed to get symbol: %v", err)
-			continue
+			// Fallback: derive symbol from MDEntryID (e.g. "XAUUSD00" → "XAUUSD")
+			entryID, entryErr := group.GetMDEntryID()
+			if entryErr != nil {
+				log.Printf("[MarketData] Failed to get symbol or MDEntryID: symbol=%v, entryID=%v", err, entryErr)
+				continue
+			}
+			// Match MDEntryID against known subscribed symbols
+			symbol = resolveSymbolFromEntryID(entryID)
+			if symbol == "" {
+				log.Printf("[MarketData] Could not resolve symbol from MDEntryID: %s", entryID)
+				continue
+			}
 		}
 
 		// 2. Check the Action (Tag 279)
@@ -388,6 +397,22 @@ func (a *PricingApplication) sendMarketDataUnsubscribe(symbol string) {
 	} else {
 		log.Printf("[MarketData] Unsubscribe request sent for %s", symbol)
 	}
+}
+
+// resolveSymbolFromEntryID tries to match an MDEntryID (e.g. "XAUUSD00")
+// against the subscribedSymbols map to find which symbol it belongs to.
+// Returns the longest matching symbol, or "" if no match is found.
+func resolveSymbolFromEntryID(entryID string) string {
+	subMu.Lock()
+	defer subMu.Unlock()
+
+	var best string
+	for sym := range subscribedSymbols {
+		if strings.HasPrefix(entryID, sym) && len(sym) > len(best) {
+			best = sym
+		}
+	}
+	return best
 }
 
 func debounce(symbol string, delay time.Duration, f func()) {
