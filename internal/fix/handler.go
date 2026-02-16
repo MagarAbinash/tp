@@ -212,6 +212,7 @@ func (a *PricingApplication) sendMarketDataRequest(symbol string) {
 		field.NewSubscriptionRequestType(enum.SubscriptionRequestType_SNAPSHOT_PLUS_UPDATES),
 		field.NewMarketDepth(MarketDepth),
 	)
+	msg.Set(field.NewMDUpdateType(enum.MDUpdateType_FULL_REFRESH))
 
 	entryTypeGroup := marketdatarequest.NewNoMDEntryTypesRepeatingGroup()
 	bid := entryTypeGroup.Add()
