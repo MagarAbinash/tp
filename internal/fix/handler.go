@@ -2,7 +2,6 @@ package fix
 
 import (
 	"centroid-pricing/internal/models"
-	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -162,7 +161,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
-	utils.LogInfo("Received MarketDataIncrementalRefresh message")
+	log.Println("Received MarketDataIncrementalRefresh message")
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
 
 	noMDEntries, err := refresh.GetNoMDEntries()
@@ -244,7 +243,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.WSHub != nil {
-			utils.LogInfo("Broadcasting market data for %s:%v", symbol, tickData)
+			log.Printf("Broadcasting market data for %s:%v", symbol, tickData)
 			data, _ := json.Marshal(tickData)
 			a.WSHub.Broadcast <- ws.Message{RoomID: symbol, Data: data}
 		}
