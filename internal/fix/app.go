@@ -7,7 +7,6 @@ import (
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"log"
-	"os"
 	"sync"
 
 	"github.com/quickfixgo/enum"
@@ -56,26 +55,26 @@ func (a *PricingApplication) OnLogon(sessionID quickfix.SessionID) {
 	// Subscribe to all symbols from cache on every logon (initial or reconnect)
 	go a.SubscribeAllSymbols()
 
-	if os.Getenv("APP_ENV") == "local" {
-		log.Println("[Lifecycle] Skipping UserRequest for local environment")
-		return
-	}
-	userReq := quickfix.NewMessage()
+	// if os.Getenv("APP_ENV") == "local" {
+	// 	log.Println("[Lifecycle] Skipping UserRequest for local environment")
+	// 	return
+	// }
+	// userReq := quickfix.NewMessage()
 
-	// Use .Set() instead of .SetField() for high-level field objects
-	userReq.Header.Set(field.NewMsgType("BE"))
+	// // Use .Set() instead of .SetField() for high-level field objects
+	// userReq.Header.Set(field.NewMsgType("BE"))
 
-	metaUN, _ := a.settings.SessionSettings()[sessionID].Setting("MetaUN")
-	metaPW, _ := a.settings.SessionSettings()[sessionID].Setting("MetaPW")
+	// metaUN, _ := a.settings.SessionSettings()[sessionID].Setting("MetaUN")
+	// metaPW, _ := a.settings.SessionSettings()[sessionID].Setting("MetaPW")
 
-	userReq.Body.Set(field.NewUsername(metaUN)) // Tag 553
-	userReq.Body.Set(field.NewPassword(metaPW)) // Tag 554
+	// userReq.Body.Set(field.NewUsername(metaUN)) // Tag 553
+	// userReq.Body.Set(field.NewPassword(metaPW)) // Tag 554
 
-	// For custom tags 923 and 924, use SetField with manual tags
-	userReq.Body.SetField(quickfix.Tag(923), quickfix.FIXString("UserReq1"))
-	userReq.Body.SetField(quickfix.Tag(924), quickfix.FIXInt(1))
+	// // For custom tags 923 and 924, use SetField with manual tags
+	// userReq.Body.SetField(quickfix.Tag(923), quickfix.FIXString("UserReq1"))
+	// userReq.Body.SetField(quickfix.Tag(924), quickfix.FIXInt(1))
 
-	quickfix.SendToTarget(userReq, sessionID)
+	// quickfix.SendToTarget(userReq, sessionID)
 }
 
 // SubscribeAllSymbols subscribes to FIX market data for all symbols in cache
@@ -159,26 +158,33 @@ func (a *PricingApplication) FromAdmin(msg *quickfix.Message, sessionID quickfix
 }
 
 func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.SessionID) quickfix.MessageRejectError {
-	rawMsg := msg.String()
-	utils.LogInfo("!!! RAW APP MESSAGE RECEIVED !!!: %s", rawMsg) // This MUST print if it reaches here
+	// 1. USE FMT.PRINTLN TO BYPASS ALL CUSTOM LOGGERS
+	utils.LogInfo("🔥 FROM_APP FIRED! MESSAGE RECEIVED 🔥")
+	utils.LogInfo("SESSION:", sessionID.String())
+	utils.LogInfo("RAW MESSAGE:", msg.String())
 
 	msgType, err := msg.MsgType()
 	if err != nil {
-		log.Printf("[FromApp] Error getting message type: %v", err)
-		return quickfix.NewMessageRejectError("Unable to get message type", 0, nil)
+		utils.LogError("❌ ERROR EXTRACTING MSG TYPE:", err)
+		return nil
 	}
 
-	utils.LogInfo("[FIX][%s] Received MsgType: %s", sessionID.String(), msgType)
+	utils.LogInfo("🎯 MSG TYPE PARSED AS: '%s'\n", msgType)
 
 	switch msgType {
-	case "W": // MarketDataSnapshotFullRefresh
+	case "W":
+		utils.LogInfo("✅ ROUTING TO FULL REFRESH HANDLER (W)")
 		go a.HandleMarketData(msg)
-	case "X": // Add this case
-		go a.onMarketDataIncrementalRefresh(msg)
-	case "Y": // MarketDataRequestReject
-		log.Printf("[FIX] MarketDataRequestReject received: %s", msg.String())
+	case "X":
+		utils.LogInfo("✅ ROUTING TO INCREMENTAL REFRESH HANDLER (X)")
+		// Running synchronously temporarily to catch any panics
+		a.onMarketDataIncrementalRefresh(msg)
+	case "Y":
+		utils.LogInfo("⚠️ REQUEST REJECTED (Y)")
 	default:
-		log.Printf("[FIX] Unhandled MsgType: %s", msgType)
+		utils.LogInfo("❓ UNHANDLED MSG TYPE: '%s'\n", msgType)
 	}
+
+	utils.LogInfo("=================================================")
 	return nil
 }
