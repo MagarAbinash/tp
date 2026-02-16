@@ -35,3 +35,7 @@ main
 
 # data directory that holds the tick data csv files
 data/
+
+# FIX config
+internal/fix/config.cfg
+spec/FIX44.xml
