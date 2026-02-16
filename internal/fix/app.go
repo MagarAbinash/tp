@@ -160,12 +160,12 @@ func (a *PricingApplication) FromAdmin(msg *quickfix.Message, sessionID quickfix
 func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.SessionID) quickfix.MessageRejectError {
 	// 1. USE FMT.PRINTLN TO BYPASS ALL CUSTOM LOGGERS
 	utils.LogInfo("🔥 FROM_APP FIRED! MESSAGE RECEIVED 🔥")
-	utils.LogInfo("SESSION:", sessionID.String())
-	utils.LogInfo("RAW MESSAGE:", msg.String())
+	utils.LogInfo("SESSION: %s", sessionID.String())
+	utils.LogInfo("RAW MESSAGE: %s", msg.String())
 
 	msgType, err := msg.MsgType()
 	if err != nil {
-		utils.LogError("❌ ERROR EXTRACTING MSG TYPE:", err)
+		utils.LogError("❌ ERROR EXTRACTING MSG TYPE: %v", err)
 		return nil
 	}
 
