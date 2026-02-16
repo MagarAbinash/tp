@@ -39,3 +39,4 @@ data/
 # FIX config
 internal/fix/config.cfg
 spec/FIX44.xml
+ftechnics.crt
