@@ -3,7 +3,6 @@ package fix
 import (
 	"centroid-pricing/internal/cache"
 	db "centroid-pricing/internal/database"
-	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"log"
@@ -158,33 +157,29 @@ func (a *PricingApplication) FromAdmin(msg *quickfix.Message, sessionID quickfix
 }
 
 func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.SessionID) quickfix.MessageRejectError {
-	// 1. USE FMT.PRINTLN TO BYPASS ALL CUSTOM LOGGERS
-	utils.LogInfo("🔥 FROM_APP FIRED! MESSAGE RECEIVED 🔥")
-	utils.LogInfo("SESSION: %s", sessionID.String())
-	utils.LogInfo("RAW MESSAGE: %s", msg.String())
-
+	log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msg.String())
 	msgType, err := msg.MsgType()
 	if err != nil {
-		utils.LogError("❌ ERROR EXTRACTING MSG TYPE: %v", err)
+		log.Printf("❌ ERROR EXTRACTING MSG TYPE: %v", err)
 		return nil
 	}
 
-	utils.LogInfo("🎯 MSG TYPE PARSED AS: '%s'\n", msgType)
+	// Use standard log so it matches the rest of your app's output
+	log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msgType)
 
 	switch msgType {
 	case "W":
-		utils.LogInfo("✅ ROUTING TO FULL REFRESH HANDLER (W)")
+		log.Println("✅ ROUTING TO FULL REFRESH HANDLER (W)")
 		go a.HandleMarketData(msg)
 	case "X":
-		utils.LogInfo("✅ ROUTING TO INCREMENTAL REFRESH HANDLER (X)")
-		// Running synchronously temporarily to catch any panics
+		log.Println("✅ ROUTING TO INCREMENTAL REFRESH HANDLER (X)")
+		// Call synchronously for now to track exactly where it stops
 		a.onMarketDataIncrementalRefresh(msg)
 	case "Y":
-		utils.LogInfo("⚠️ REQUEST REJECTED (Y)")
+		log.Printf("⚠️ REQUEST REJECTED (Y): %s", msg.String())
 	default:
-		utils.LogInfo("❓ UNHANDLED MSG TYPE: '%s'\n", msgType)
+		log.Printf("❓ UNHANDLED MSG TYPE: '%s'", msgType)
 	}
 
-	utils.LogInfo("=================================================")
 	return nil
 }
