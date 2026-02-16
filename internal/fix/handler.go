@@ -242,10 +242,37 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 
+		data, err := json.Marshal(tickData)
+		if err != nil {
+			log.Printf("[MarketData] JSON marshal error: %v", err)
+			continue
+		}
+
 		if a.WSHub != nil {
-			log.Printf("Broadcasting market data for %s:%v", symbol, tickData)
-			data, _ := json.Marshal(tickData)
-			a.WSHub.Broadcast <- ws.Message{RoomID: symbol, Data: data}
+			select {
+			case a.WSHub.Broadcast <- ws.Message{
+				RoomID: symbol,
+				Data:   data,
+			}:
+				// sent OK
+			case <-a.WSHub.Done:
+				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+				return
+			default:
+				// Channel full → drop oldest item
+				select {
+				case <-a.WSHub.Broadcast:
+					// dropped oldest message
+				default:
+					// If somehow empty, continue silently
+				}
+
+				// Now insert newest message (always accepted)
+				a.WSHub.Broadcast <- ws.Message{
+					RoomID: symbol,
+					Data:   data,
+				}
+			}
 		}
 	}
 }
