@@ -177,8 +177,9 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 	for i := 0; i < noMDEntries.Len(); i++ {
 		group := noMDEntries.Get(i)
 
-		// 1. Identify the Symbol
+		// 1. Identify the Symbol and optional suffix from MDEntryID
 		// Try Tag 55 first; fall back to deriving from MDEntryID (Tag 278)
+		var entryIDSuffix string // suffix after symbol in MDEntryID (e.g. "00", "10")
 		symbol, err := group.GetSymbol()
 		if err != nil {
 			// Fallback: derive symbol from MDEntryID (e.g. "XAUUSD00" → "XAUUSD")
@@ -193,6 +194,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 				log.Printf("[MarketData] Could not resolve symbol from MDEntryID: %s", entryID)
 				continue
 			}
+			entryIDSuffix = entryID[len(symbol):]
 		}
 
 		// 2. Check the Action (Tag 279)
@@ -221,19 +223,24 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 
 		// 4. Extract Price and Type
 		px, _ := group.GetMDEntryPx()
-		// size, _ := group.GetMDEntrySize()
-		entryType, _ := group.GetMDEntryType()
 
-		// decimalPx := px.InexactFloat64()
-		// floatSize := size.InexactFloat64()
+		// Try Tag 269 (MDEntryType) first; if missing, derive from MDEntryID suffix
+		// Suffix convention: first char '0' = Bid, '1' = Offer (e.g. XAUUSD00 → Bid, XAUUSD10 → Offer)
+		entryType, entryTypeErr := group.GetMDEntryType()
+		if entryTypeErr != nil && len(entryIDSuffix) > 0 {
+			switch entryIDSuffix[0] {
+			case '0':
+				entryType = enum.MDEntryType_BID
+			case '1':
+				entryType = enum.MDEntryType_OFFER
+			}
+		}
 
 		switch entryType {
 		case enum.MDEntryType_BID:
 			tick.Bid = px
-			// tick.BidSize = floatSize // If your model supports it
 		case enum.MDEntryType_OFFER:
 			tick.Ask = px
-			// tick.AskSize = floatSize // If your model supports it
 		}
 	}
 
