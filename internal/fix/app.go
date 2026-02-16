@@ -157,7 +157,6 @@ func (a *PricingApplication) FromAdmin(msg *quickfix.Message, sessionID quickfix
 }
 
 func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.SessionID) quickfix.MessageRejectError {
-	log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msg.String())
 	msgType, err := msg.MsgType()
 	if err != nil {
 		log.Printf("❌ ERROR EXTRACTING MSG TYPE: %v", err)
@@ -165,7 +164,7 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 	}
 
 	// Use standard log so it matches the rest of your app's output
-	log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msgType)
+	// log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msgType)
 
 	switch msgType {
 	case "W":

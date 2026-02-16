@@ -161,7 +161,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
-	log.Println("Received MarketDataIncrementalRefresh message")
+	log.Println("😎 [MarketData] Received MarketDataIncrementalRefresh message")
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
 
 	noMDEntries, err := refresh.GetNoMDEntries()
@@ -249,6 +249,7 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.WSHub != nil {
+			log.Println("✌️ [MarketData] Broadcasting market data for", symbol)
 			select {
 			case a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,
