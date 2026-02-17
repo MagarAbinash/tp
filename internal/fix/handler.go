@@ -259,12 +259,10 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.TickWorker != nil {
-			log.Printf("[MarketData] Submitting tick data for %s", symbol)
 			a.TickWorker.Submit(worker.TickDataJob(*tickData))
 		}
 
 		if a.Publisher != nil {
-			log.Printf("[MarketData] Publishing tick data for %s", symbol)
 			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 
@@ -275,7 +273,6 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.WSHub != nil {
-			log.Println("[MarketData] Broadcasting market data for", symbol)
 			select {
 			case a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,
