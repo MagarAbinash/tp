@@ -168,9 +168,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 }
 
 func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
-	log.Printf("[MarketData] Received MarketDataIncrementalRefresh message: %s", msg.String())
 	refresh := marketdataincrementalrefresh.FromMessage(msg)
-	log.Printf("[MarketData] MarketDataIncrementalRefresh message: %v", refresh)
 	noMDEntries, err := refresh.GetNoMDEntries()
 	if err != nil {
 		log.Printf("[MarketData] Failed to get NoMDEntries: %v", err)
@@ -254,7 +252,6 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 	for symbol, tickData := range updatedSymbols {
 		// Only publish if we have BOTH bid and ask — skip partial/dirty ticks
 		if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
-			log.Printf("[MarketData] Skipping publish for %s: incomplete tick (bid=%s, ask=%s)", symbol, tickData.Bid, tickData.Ask)
 			continue
 		}
 
