@@ -115,6 +115,12 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	// Note: High and Low would need historical tracking which is outside the scope of this handler
 	// They remain zero unless populated from elsewhere
 
+	// Only proceed if we have BOTH bid and ask — skip partial/dirty ticks
+	if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
+		log.Printf("[MarketData] Skipping publish for %s: incomplete tick (bid=%s, ask=%s)", symbol, tickData.Bid, tickData.Ask)
+		return
+	}
+
 	// Submit tick data to worker pool for CSV writing and minute bar aggregation
 	if a.TickWorker != nil {
 		a.TickWorker.Submit(worker.TickDataJob(tickData))
@@ -246,9 +252,9 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 
 	// 5. Final Broadcast
 	for symbol, tickData := range updatedSymbols {
-		// Only publish if we actually have a valid price
-		if tickData.Bid.IsZero() && tickData.Ask.IsZero() {
-			log.Printf("[MarketData] Skipping publish for %s: No valid price", symbol)
+		// Only publish if we have BOTH bid and ask — skip partial/dirty ticks
+		if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
+			log.Printf("[MarketData] Skipping publish for %s: incomplete tick (bid=%s, ask=%s)", symbol, tickData.Bid, tickData.Ask)
 			continue
 		}
 
