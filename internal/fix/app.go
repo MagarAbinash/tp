@@ -5,6 +5,7 @@ import (
 	db "centroid-pricing/internal/database"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
+	"context"
 	"log"
 	"sync"
 
@@ -78,25 +79,25 @@ func (a *PricingApplication) OnLogon(sessionID quickfix.SessionID) {
 
 // SubscribeAllSymbols subscribes to FIX market data for all symbols in cache
 func (a *PricingApplication) SubscribeAllSymbols() {
-	// if a.Cache == nil {
-	// 	log.Println("[FIX Subscribe] Cache not available, cannot subscribe to symbols")
-	// 	return
-	// }
+	if a.Cache == nil {
+		log.Println("[FIX Subscribe] Cache not available, cannot subscribe to symbols")
+		return
+	}
 
-	// ctx := context.Background()
-	// symbols := a.Cache.GetAllSymbols(ctx)
-	// if len(symbols) == 0 {
-	// 	log.Println("[FIX Subscribe] No symbols found in cache")
-	// 	return
-	// }
+	ctx := context.Background()
+	symbols := a.Cache.GetAllSymbols(ctx)
+	if len(symbols) == 0 {
+		log.Println("[FIX Subscribe] No symbols found in cache")
+		return
+	}
 
-	// log.Printf("[FIX Subscribe] Subscribing to %d symbols from cache", len(symbols))
-	// for _, symbol := range symbols {
-	// 	a.SubscribeToMarketData(symbol.Symbol)
-	// }
+	log.Printf("[FIX Subscribe] Subscribing to %d symbols from cache", len(symbols))
+	for _, symbol := range symbols {
+		a.SubscribeToMarketData(symbol.Symbol)
+	}
 
 	// Just for testing Remove later
-	a.SubscribeToMarketData("XAUUSD")
+	// a.SubscribeToMarketData("XAUUSD")
 	log.Println("[FIX Subscribe] All symbol subscriptions initiated")
 }
 
