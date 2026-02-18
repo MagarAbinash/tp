@@ -1,6 +1,7 @@
 package models
 
 import (
+	"errors"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -89,4 +90,55 @@ type SymbolAdmin struct {
 	ShortSwap    decimal.Decimal `json:"short_swap"`
 	CreatedAt    time.Time       `json:"created_at"`
 	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+func (s SymbolAdmin) Validate(method string) error {
+	if method == "PUT" {
+		if s.ID <= 0 {
+			return errors.New("invalid symbol id")
+		}
+	}
+	if s.Symbol == "" {
+		return errors.New("symbol name is required")
+	}
+	if s.CategoryID == nil {
+		return errors.New("category id is required")
+	}
+	if s.ContractSize <= 0 {
+		return errors.New("contract size is required")
+	}
+	if s.Digit <= 0 || s.Digit > 10 {
+		return errors.New("digit must be between 1 and 10")
+	}
+	if s.MinLot.LessThan(decimal.Zero) {
+		return errors.New("min lot is required")
+	}
+	if s.MaxLot.LessThan(decimal.Zero) {
+		return errors.New("max lot is required")
+	}
+	if s.LotStep.LessThan(decimal.Zero) {
+		return errors.New("lot step is required")
+	}
+	if s.TradingHours == nil {
+		return errors.New("trading hours is required")
+	}
+	if s.Leverage <= 0 {
+		return errors.New("leverage is required")
+	}
+	if s.Commission.LessThan(decimal.Zero) {
+		return errors.New("commission is required")
+	}
+	if s.Markup.LessThan(decimal.Zero) {
+		return errors.New("markup is required")
+	}
+	if s.Slippage.LessThan(decimal.Zero) {
+		return errors.New("slippage is required")
+	}
+	if s.LongSwap.LessThan(decimal.Zero) {
+		return errors.New("long swap is required")
+	}
+	if s.ShortSwap.LessThan(decimal.Zero) {
+		return errors.New("short swap is required")
+	}
+	return nil
 }
