@@ -71,25 +71,26 @@ type SymbolCategory struct {
 }
 
 type SymbolAdmin struct {
-	ID           int             `json:"id"`
-	Symbol       string          `json:"symbol"`
-	CategoryID   *int            `json:"category_id"`
-	Description  *string         `json:"symbol_description"`
-	ContractSize int             `json:"contract_size"`
-	Digit        int             `json:"digits"`
-	QuoteCCY     *string         `json:"quote_currency"`
-	MinLot       decimal.Decimal `json:"min_lot"`
-	MaxLot       decimal.Decimal `json:"max_lot"`
-	LotStep      decimal.Decimal `json:"lot_step"`
-	TradingHours *string         `json:"trading_hours"`
-	Leverage     int             `json:"leverage"`
-	Commission   decimal.Decimal `json:"commission"`
-	Markup       decimal.Decimal `json:"markup"`
-	Slippage     decimal.Decimal `json:"slippage"`
-	LongSwap     decimal.Decimal `json:"long_swap"`
-	ShortSwap    decimal.Decimal `json:"short_swap"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID            int             `json:"id"`
+	Symbol        string          `json:"symbol"`
+	DisplaySymbol *string         `json:"display_symbol"`
+	CategoryID    *int            `json:"category_id"`
+	Description   *string         `json:"symbol_description"`
+	ContractSize  int             `json:"contract_size"`
+	Digit         int             `json:"digits"`
+	QuoteCCY      *string         `json:"quote_currency"`
+	MinLot        decimal.Decimal `json:"min_lot"`
+	MaxLot        decimal.Decimal `json:"max_lot"`
+	LotStep       decimal.Decimal `json:"lot_step"`
+	TradingHours  *string         `json:"trading_hours"`
+	Leverage      int             `json:"leverage"`
+	Commission    decimal.Decimal `json:"commission"`
+	Markup        decimal.Decimal `json:"markup"`
+	Slippage      decimal.Decimal `json:"slippage"`
+	LongSwap      decimal.Decimal `json:"long_swap"`
+	ShortSwap     decimal.Decimal `json:"short_swap"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
 }
 
 func (s SymbolAdmin) Validate(method string) error {
