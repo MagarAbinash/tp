@@ -1432,6 +1432,9 @@ const docTemplate = `{
                 "digits": {
                     "type": "integer"
                 },
+                "display_symbol": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
