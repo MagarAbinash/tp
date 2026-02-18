@@ -25,9 +25,7 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 
 	// Try cache first
 	symbols := s.Cache.GetAllSymbols(ctx)
-	if symbols != nil {
-		return c.JSON(symbols)
-	} else {
+	if symbols == nil {
 		// Cache miss - fetch from DB
 		res, err := s.DB.GetSymbols()
 		if err != nil {
