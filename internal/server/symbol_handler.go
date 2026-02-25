@@ -26,15 +26,11 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 	// Try cache first
 	symbols := s.Cache.GetAllSymbols(ctx)
 	if symbols == nil {
-		// Cache miss - fetch from DB
-		res, err := s.DB.GetSymbols()
+		res, err := s.cacheAllSymbols(c.Context())
 		if err != nil {
 			return utils.DBError(c, err)
 		}
-
 		symbols = res
-		// Populate cache for next time
-		_ = s.Cache.SetAllSymbols(ctx, res)
 	}
 
 	accountID := utils.QueryIntPtr(c, "account_id")
@@ -283,6 +279,8 @@ func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
 	return c.JSON(res)
 }
 
@@ -317,6 +315,8 @@ func (s *FiberServer) DeleteSymbolFromCategory(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
 	return c.JSON(fiber.Map{"message": "Symbol deleted successfully"})
 }
 
@@ -343,5 +343,23 @@ func (s *FiberServer) UpdateAdminSymbol(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
 	return c.JSON(res)
+}
+
+func (s *FiberServer) cacheAllSymbols(ctx context.Context) ([]models.Symbol, error) {
+	// Cache miss - fetch from DB
+	res, err := s.DB.GetSymbols()
+	if err != nil {
+		return nil, err
+	}
+
+	// Populate cache for next time
+	err = s.Cache.RefreshSymbols(ctx, res)
+	if err != nil {
+		return nil, err
+	}
+
+	return res, nil
 }

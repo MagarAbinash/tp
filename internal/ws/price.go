@@ -22,7 +22,8 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 
 	// Apply markup: Bid decreases, Ask increases (widens spread)
 	if !params.Markup.IsZero() {
-		adjusted.Bid = tick.Bid.Sub(params.Markup)
+		// no need to udpate bid
+		// adjusted.Bid = tick.Bid.Sub(params.Markup)
 		adjusted.Ask = tick.Ask.Add(params.Markup)
 	}
 

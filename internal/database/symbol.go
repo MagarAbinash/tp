@@ -52,7 +52,7 @@ func (s *service) GetSymbolCategories() ([]models.SymbolCategory, error) {
 
 	query := `SELECT id, category, description, COALESCE(leverage, 1) AS leverage, 
 	commission, markup, slippage, long_swap, short_swap, 
-	created_at, archived_at FROM symbol_category`
+	created_at, archived_at FROM symbol_category WHERE archived_at IS NULL ORDER BY category ASC`
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -80,7 +80,7 @@ func (s *service) GetSymbolCategoryByID(id int) (models.SymbolCategory, error) {
 
 	query := `SELECT id, category, description, COALESCE(leverage, 1) AS leverage, 
 	commission, markup, slippage, long_swap, short_swap, 
-	created_at, archived_at FROM symbol_category WHERE id = ?`
+	created_at, archived_at FROM symbol_category WHERE id = ? AND archived_at IS NULL`
 
 	if err := s.db.QueryRow(query, id).Scan(&category.ID, &category.Category, &category.Description,
 		&category.Leverage, &category.Commission, &category.Markup, &category.Slippage,
