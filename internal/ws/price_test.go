@@ -41,7 +41,7 @@ func TestAdjustPrice_WithMarkup(t *testing.T) {
 
 	result := AdjustPrice(tick, params)
 
-	expectedBid := decimal.NewFromFloat(1.0999) // 1.1000 - 0.0001
+	expectedBid := decimal.NewFromFloat(1.1000) // bid unchanged (no markup on bid)
 	expectedAsk := decimal.NewFromFloat(1.1006) // 1.1005 + 0.0001
 	// expectedSpread := decimal.NewFromFloat(0.0007) // 1.1006 - 1.0999
 
@@ -103,10 +103,10 @@ func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 
 	result := AdjustPrice(tick, params)
 
-	expectedBid := decimal.NewFromFloat(1.0999)
+	expectedBid := decimal.NewFromFloat(1.1000) // bid unchanged (no markup on bid)
 	expectedAsk := decimal.NewFromFloat(1.1006)
-	// Spread = (1.1006 - 1.0999) + 2*0.0001 = 0.0007 + 0.0002 = 0.0009
-	// expectedSpread := decimal.NewFromFloat(0.0009)
+	// Spread = (1.1006 - 1.1000) + 2*0.0001 = 0.0006 + 0.0002 = 0.0008
+	// expectedSpread := decimal.NewFromFloat(0.0008)
 
 	if !result.Bid.Equal(expectedBid) {
 		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)
