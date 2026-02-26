@@ -137,9 +137,11 @@ func (h *Hub) Run() {
 				continue
 			}
 
+			ctx := context.Background()
+			symbol := h.CacheService.GetSymbolByID(ctx, baseTick.ID)
+
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
-					ctx := context.Background()
 					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
 					bar, err := GetLastMinuteBar(context.Background(), baseTick.ID, client.TimeFrame)
 					if err == nil && bar != nil {
@@ -150,7 +152,7 @@ func (h *Hub) Run() {
 					}
 
 					// Apply per-client price adjustments
-					adjustedTick := AdjustPrice(baseTick, params)
+					adjustedTick := AdjustPrice(baseTick, params, symbol)
 					adjustedData, err := json.Marshal(adjustedTick)
 					if err != nil {
 						log.Printf("Failed to marshal adjusted tick: %v", err)
