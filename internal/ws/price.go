@@ -33,7 +33,9 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 		// adjusted.Bid = adjusted.Bid.RoundBank(int32(sym.Digit))
 		adjusted.Ask = adjusted.Ask.RoundBank(int32(sym.Digit))
 
-		utils.LogInfo("[Calculation] factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
+		if tick.ID == 5 {
+			utils.LogDebug("[Calculation] symbolID: %v, factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", tick.ID, factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
+		}
 	}
 
 	// Recalculate spread with commission
