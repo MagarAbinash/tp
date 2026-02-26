@@ -15,7 +15,6 @@ import (
 //   - Ask = RawAsk + Markup (worse for seller)
 //   - Spread = (AdjustedAsk - AdjustedBid) + 2×Commission
 func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountParams) models.TickDataEnriched {
-	utils.LogInfo("symbol: %s\naccount %#v", tick.Symbol, params)
 	if params == nil {
 		return tick
 	}
