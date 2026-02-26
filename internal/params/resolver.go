@@ -41,7 +41,7 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 	}
 
 	// Cache miss - fetch from API
-	utils.LogInfo("[ParamsResolver] Cache miss for account=%d symbol=%d, fetching from API", accountID, symbolID)
+	// utils.LogInfo("[ParamsResolver] Cache miss for account=%d symbol=%d, fetching from API", accountID, symbolID)
 
 	apiParams, err := r.client.GetResolvedParams(ctx, accountID, symbolID)
 	if err != nil {
@@ -49,6 +49,6 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 		return nil
 	}
 
-	utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d", accountID, symbolID)
+	// utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d", accountID, symbolID)
 	return apiParams
 }
