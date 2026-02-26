@@ -2,6 +2,7 @@ package ws
 
 import (
 	"centroid-pricing/internal/models"
+	utils "centroid-pricing/internal/utility"
 
 	"github.com/shopspring/decimal"
 )
@@ -26,11 +27,13 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 		// adjusted.Bid = tick.Bid.Sub(params.Markup)
 		// adjusted.Ask = tick.Ask.Add(params.Markup)
 
-		factor := decimal.NewFromInt(10).Pow(decimal.NewFromInt(-int64(sym.Digit)))
+		factor := decimal.NewFromInt(10).Pow(decimal.NewFromInt(-int64(sym.Digit))) // 10^-5 = 0.00001
 		// adjusted.Bid = tick.Bid.Add(params.Markup.Mul(factor))
-		adjusted.Ask = tick.Ask.Add(params.Markup.Mul(factor))
+		adjusted.Ask = tick.Ask.Add(params.Markup.Mul(factor)) // 0.71186 + 10 * 10^-5 = 0.71186 + 0.0001 = 0.71196
 		// adjusted.Bid = adjusted.Bid.RoundBank(int32(sym.Digit))
 		adjusted.Ask = adjusted.Ask.RoundBank(int32(sym.Digit))
+
+		utils.LogInfo("[Calculation] factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
 	}
 
 	// Recalculate spread with commission
