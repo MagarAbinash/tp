@@ -35,16 +35,19 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 
 	accountID := utils.QueryIntPtr(c, "account_id")
 	if accountID == nil {
+		utils.LogInfo("account_id is nil sending all symbol.")
 		return c.JSON(symbols)
 	}
 
 	account := s.Cache.GetAccount(ctx, *accountID)
 	if account == nil {
+		utils.LogInfo("account not found sending all symbol.")
 		return c.JSON(symbols)
 	}
 
 	symbolGroup := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
 	if len(symbolGroup) == 0 {
+		utils.LogInfo("symbol group not found sending all symbol.")
 		return c.JSON(symbols)
 	}
 
