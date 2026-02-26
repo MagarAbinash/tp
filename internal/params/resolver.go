@@ -37,6 +37,7 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 	// Try cache first
 	params := r.cache.GetResolvedParams(ctx, accountID, symbolID)
 	if params != nil {
+		utils.LogInfo("ParamsResolver: Cache hit for account=%d symbol=%d params=%#v", accountID, symbolID, params)
 		return params
 	}
 
@@ -49,6 +50,6 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 		return nil
 	}
 
-	// utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d", accountID, symbolID)
+	utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d, params=%#v", accountID, symbolID, apiParams)
 	return apiParams
 }
