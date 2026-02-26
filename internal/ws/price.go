@@ -2,6 +2,7 @@ package ws
 
 import (
 	"centroid-pricing/internal/models"
+	utils "centroid-pricing/internal/utility"
 
 	"github.com/shopspring/decimal"
 )
@@ -24,7 +25,9 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 	if !params.Markup.IsZero() {
 		// no need to udpate bid
 		// adjusted.Bid = tick.Bid.Sub(params.Markup)
+		utils.LogInfo("ask: %s", adjusted.Ask)
 		adjusted.Ask = tick.Ask.Add(params.Markup)
+		utils.LogInfo("adjusted ask: %s", adjusted.Ask)
 	}
 
 	// Recalculate spread with commission
