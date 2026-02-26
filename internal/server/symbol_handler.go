@@ -7,6 +7,7 @@ import (
 	utils "centroid-pricing/internal/utility"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/shopspring/decimal"
 )
 
 // GetSymbols godoc
@@ -55,6 +56,14 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 	for _, v := range symbolGroup {
 		symbol := s.Cache.GetSymbolByID(ctx, v.SymbolID)
 		if symbol != nil {
+			if v.Markup.GreaterThan(decimal.Zero) {
+				symbol.Markup = "floating"
+			} else {
+				symbol.Markup = "raw"
+			}
+			symbol.Commission = v.Commission
+			symbol.LongSwap = v.LongSwap
+			symbol.ShortSwap = v.ShortSwap
 			finalSymbols = append(finalSymbols, *symbol)
 		}
 	}
