@@ -37,9 +37,9 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 	// Try cache first
 	params := r.cache.GetResolvedParams(ctx, accountID, symbolID)
 	if params != nil {
-		// if accountID == 33 && symbolID == 5 {
-		// 	utils.LogInfo("ParamsResolver: Cache hit for account=%d symbol=%d params=%v", accountID, symbolID, params)
-		// }
+		if accountID == 33 && symbolID == 5 {
+			utils.LogInfo("ParamsResolver: Cache hit for account=%d symbol=%d params=%v", accountID, symbolID, params)
+		}
 		return params
 	}
 
