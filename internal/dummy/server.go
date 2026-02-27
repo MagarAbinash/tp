@@ -18,8 +18,11 @@ import (
 const (
 	// TickInterval is the interval between simulated ticks
 	TickInterval = 500 * time.Millisecond
-	// PriceVariation is the maximum random price variation per tick
-	PriceVariation = 0.0005
+	// PriceVariation is the maximum random price variation per tick (0.002%)
+	PriceVariation = 0.00002
+	// MaxTickChangePips is the maximum absolute price change per tick in pips (0.00001 units)
+	// This prevents outlier jumps on any single tick
+	MaxTickChangePips = 5
 )
 
 // DummyServer simulates market data and broadcasts to the websocket hub
@@ -36,18 +39,19 @@ type DummyServer struct {
 
 // SymbolState tracks the current price state for a symbol
 type SymbolState struct {
-	ID       int
-	Symbol   string
-	Bid      decimal.Decimal
-	Ask      decimal.Decimal
-	Spread   decimal.Decimal
-	High     decimal.Decimal
-	Low      decimal.Decimal
-	OpenBid  decimal.Decimal
-	OpenAsk  decimal.Decimal
-	CloseBid decimal.Decimal
-	CloseAsk decimal.Decimal
-	Volume   decimal.Decimal
+	ID            int
+	Symbol        string
+	Bid           decimal.Decimal
+	Ask           decimal.Decimal
+	Spread        decimal.Decimal
+	High          decimal.Decimal
+	Low           decimal.Decimal
+	OpenBid       decimal.Decimal
+	OpenAsk       decimal.Decimal
+	CloseBid      decimal.Decimal
+	CloseAsk      decimal.Decimal
+	Volume        decimal.Decimal
+	CurrentMinute time.Time // tracks the current minute for OHLC resets
 }
 
 // NewDummyServer creates a new dummy server instance
@@ -122,18 +126,19 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 		spread := basePrice.Mul(decimal.NewFromFloat(0.0001)) // 0.01% spread
 
 		d.symbols[sym.ID] = &SymbolState{
-			ID:       sym.ID,
-			Symbol:   sym.Symbol,
-			Bid:      basePrice,
-			Ask:      basePrice.Add(spread),
-			Spread:   spread,
-			High:     basePrice.Add(spread),
-			Low:      basePrice,
-			OpenBid:  basePrice,
-			OpenAsk:  basePrice.Add(spread),
-			CloseBid: basePrice,
-			CloseAsk: basePrice.Add(spread),
-			Volume:   decimal.Zero,
+			ID:            sym.ID,
+			Symbol:        sym.Symbol,
+			Bid:           basePrice,
+			Ask:           basePrice.Add(spread),
+			Spread:        spread,
+			High:          basePrice.Add(spread),
+			Low:           basePrice,
+			OpenBid:       basePrice,
+			OpenAsk:       basePrice.Add(spread),
+			CloseBid:      basePrice,
+			CloseAsk:      basePrice.Add(spread),
+			Volume:        decimal.Zero,
+			CurrentMinute: time.Now().Truncate(time.Minute),
 		}
 	}
 
@@ -200,17 +205,40 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 }
 
 // updateSymbolPrice applies random price movement to a symbol
+// It resets OHLC values at each new minute boundary so that candlestick bars
+// don't accumulate a huge range, and clamps per-tick changes to avoid spikes.
 func (d *DummyServer) updateSymbolPrice(state *SymbolState) {
+	// Check if we've crossed into a new minute and reset OHLC
+	nowMinute := time.Now().Truncate(time.Minute)
+	if nowMinute.After(state.CurrentMinute) {
+		state.CurrentMinute = nowMinute
+		state.OpenBid = state.Bid
+		state.OpenAsk = state.Ask
+		state.High = state.Bid
+		state.Low = state.Bid
+		state.Volume = decimal.Zero
+	}
+
 	// Random walk: -1, 0, or +1 direction
 	direction := rand.Intn(3) - 1
 	variance := decimal.NewFromFloat(PriceVariation * float64(direction))
 	change := state.Bid.Mul(variance)
 
+	// Clamp to max tick change (MaxTickChangePips * 0.00001)
+	maxChange := decimal.NewFromFloat(float64(MaxTickChangePips) * 0.00001)
+	if change.Abs().GreaterThan(maxChange) {
+		if change.IsNegative() {
+			change = maxChange.Neg()
+		} else {
+			change = maxChange
+		}
+	}
+
 	// Update bid price and round to 5 decimal places
 	state.Bid = state.Bid.Add(change).Round(5)
 	state.Ask = state.Bid.Add(state.Spread).Round(5)
 
-	// Update high/low
+	// Update high/low for current minute bar
 	if state.Bid.GreaterThan(state.High) {
 		state.High = state.Bid
 	}
@@ -286,18 +314,19 @@ func (d *DummyServer) AddSymbol(id int, symbol string, basePrice decimal.Decimal
 
 	spread := basePrice.Mul(decimal.NewFromFloat(0.0001))
 	d.symbols[id] = &SymbolState{
-		ID:       id,
-		Symbol:   symbol,
-		Bid:      basePrice,
-		Ask:      basePrice.Add(spread),
-		Spread:   spread,
-		High:     basePrice.Add(spread),
-		Low:      basePrice,
-		OpenBid:  basePrice,
-		OpenAsk:  basePrice.Add(spread),
-		CloseBid: basePrice,
-		CloseAsk: basePrice.Add(spread),
-		Volume:   decimal.Zero,
+		ID:            id,
+		Symbol:        symbol,
+		Bid:           basePrice,
+		Ask:           basePrice.Add(spread),
+		Spread:        spread,
+		High:          basePrice.Add(spread),
+		Low:           basePrice,
+		OpenBid:       basePrice,
+		OpenAsk:       basePrice.Add(spread),
+		CloseBid:      basePrice,
+		CloseAsk:      basePrice.Add(spread),
+		Volume:        decimal.Zero,
+		CurrentMinute: time.Now().Truncate(time.Minute),
 	}
 
 	log.Printf("[DummyServer] Added symbol %s with base price %s", symbol, basePrice.String())
