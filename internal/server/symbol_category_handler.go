@@ -26,13 +26,10 @@ func (s *FiberServer) GetSymbolCategories(c *fiber.Ctx) error {
 		return c.JSON(cached)
 	}
 
-	res, err := s.DB.GetSymbolCategories()
+	res, err := s.cacheAllSymbolCategories(c.Context())
 	if err != nil {
 		return utils.DBError(c, err)
 	}
-
-	// Populate cache for next time
-	_ = s.Cache.SetAllSymbolCategories(ctx, res)
 
 	return c.JSON(res)
 }
@@ -97,7 +94,7 @@ func (s *FiberServer) AddSymbolCategory(c *fiber.Ctx) error {
 		return utils.DBError(c, err)
 	}
 
-	_ = s.Cache.SetSymbolCategory(c.Context(), res)
+	_, _ = s.cacheAllSymbolCategories(c.Context())
 
 	return c.JSON(res)
 }
@@ -126,7 +123,7 @@ func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
 		return utils.DBError(c, err)
 	}
 
-	_ = s.Cache.SetSymbolCategory(c.Context(), res)
+	_, _ = s.cacheAllSymbolCategories(c.Context())
 
 	return c.JSON(res)
 }
@@ -156,7 +153,7 @@ func (s *FiberServer) DeleteSymbolCategory(c *fiber.Ctx) error {
 		return utils.DBError(c, err)
 	}
 
-	_ = s.Cache.RemoveSymbolCategory(c.Context(), id)
+	_, _ = s.cacheAllSymbolCategories(c.Context())
 
 	return c.JSON(res)
 }
@@ -164,5 +161,16 @@ func (s *FiberServer) DeleteSymbolCategory(c *fiber.Ctx) error {
 // Ensure models package is imported for swagger
 var _ models.SymbolCategory
 
-// if we create new category and we want to add symbol to it should we create new symbol
-// with same data or just udpate that symbol to new category?
+func (s *FiberServer) cacheAllSymbolCategories(ctx context.Context) ([]models.SymbolCategory, error) {
+	res, err := s.DB.GetSymbolCategories()
+	if err != nil {
+		return nil, err
+	}
+
+	err = s.Cache.RefreshSymbolCategories(ctx, res)
+	if err != nil {
+		return nil, err
+	}
+
+	return res, nil
+}

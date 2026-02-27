@@ -3,8 +3,8 @@ package params
 import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/models"
+	utils "centroid-pricing/internal/utility"
 	"context"
-	"log"
 )
 
 // Resolver defines the interface for resolving account parameters
@@ -37,18 +37,23 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 	// Try cache first
 	params := r.cache.GetResolvedParams(ctx, accountID, symbolID)
 	if params != nil {
+		// if accountID == 33 && symbolID == 5 {
+		// 	utils.LogInfo("ParamsResolver: Cache hit for account=%d symbol=%d params=%v", accountID, symbolID, params)
+		// }
 		return params
 	}
 
 	// Cache miss - fetch from API
-	log.Printf("[ParamsResolver] Cache miss for account=%d symbol=%d, fetching from API", accountID, symbolID)
+	// utils.LogInfo("[ParamsResolver] Cache miss for account=%d symbol=%d, fetching from API", accountID, symbolID)
 
 	apiParams, err := r.client.GetResolvedParams(ctx, accountID, symbolID)
 	if err != nil {
-		log.Printf("[ParamsResolver] API fetch failed for account=%d symbol=%d: %v", accountID, symbolID, err)
+		utils.LogError("[ParamsResolver] API fetch failed for account=%d symbol=%d: %v", accountID, symbolID, err)
 		return nil
 	}
 
-	log.Printf("[ParamsResolver] Successfully fetched params for account=%d symbol=%d", accountID, symbolID)
+	// if accountID == 33 && symbolID == 5 {
+	// 	utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d, params=%v", accountID, symbolID, apiParams)
+	// }
 	return apiParams
 }

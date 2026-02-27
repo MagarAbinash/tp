@@ -7,6 +7,7 @@ import (
 	utils "centroid-pricing/internal/utility"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/shopspring/decimal"
 )
 
 // GetSymbols godoc
@@ -25,49 +26,45 @@ func (s *FiberServer) GetSymbols(c *fiber.Ctx) error {
 
 	// Try cache first
 	symbols := s.Cache.GetAllSymbols(ctx)
-	if symbols != nil {
-		return c.JSON(symbols)
-	} else {
-		// Cache miss - fetch from DB
-		res, err := s.DB.GetSymbols()
+	if symbols == nil {
+		res, err := s.cacheAllSymbols(c.Context())
 		if err != nil {
 			return utils.DBError(c, err)
 		}
-
 		symbols = res
-		// Populate cache for next time
-		_ = s.Cache.SetAllSymbols(ctx, res)
 	}
 
 	accountID := utils.QueryIntPtr(c, "account_id")
 	if accountID == nil {
+		utils.LogInfo("account_id is nil sending all symbol.")
 		return c.JSON(symbols)
 	}
 
 	account := s.Cache.GetAccount(ctx, *accountID)
 	if account == nil {
+		utils.LogInfo("account not found sending all symbol.")
 		return c.JSON(symbols)
 	}
 
-	group := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
-	if len(group) == 0 {
+	symbolGroup := s.Cache.GetAccountSymbolGroup(ctx, account.GroupID)
+	if len(symbolGroup) == 0 {
+		utils.LogInfo("symbol group not found sending all symbol.")
 		return c.JSON(symbols)
 	}
 
 	var finalSymbols []models.Symbol
-	for _, v := range group {
-		if len(v.Symbols) == 0 {
-			categorySymbols := s.Cache.GetSymbolsByCategoryID(ctx, v.SymbolCategoryID)
-			if categorySymbols != nil {
-				finalSymbols = append(finalSymbols, categorySymbols...)
+	for _, v := range symbolGroup {
+		symbol := s.Cache.GetSymbolByID(ctx, v.SymbolID)
+		if symbol != nil {
+			if v.Markup.GreaterThan(decimal.Zero) {
+				symbol.Markup = "floating"
+			} else {
+				symbol.Markup = "raw"
 			}
-		} else {
-			for _, sym := range v.Symbols {
-				symbol := s.Cache.GetSymbolByID(ctx, sym.SymbolID)
-				if symbol != nil {
-					finalSymbols = append(finalSymbols, *symbol)
-				}
-			}
+			symbol.Commission = v.Commission
+			symbol.LongSwap = v.LongSwap
+			symbol.ShortSwap = v.ShortSwap
+			finalSymbols = append(finalSymbols, *symbol)
 		}
 	}
 
@@ -294,5 +291,87 @@ func (s *FiberServer) AddSymbolToCategory(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.DBError(c, err)
 	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
 	return c.JSON(res)
+}
+
+type SymbolIDs []int
+
+// DeleteSymbolFromCategory godoc
+// @Summary      Delete a symbol from category
+// @Description  Deletes a symbol from a category (admin only)
+// @Tags         symbol-categories
+// @Produce      json
+// @Param        symbol_category_id  path      int  true  "Symbol Category ID"
+// @Param        symbol_ids  body      SymbolIDs  true  "Symbol IDs"
+// @Success      200       {object}  map[string]string
+// @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Security     Bearer
+// @Router       /api/symbol-categories/:symbol_category_id/delete-symbol [delete]
+func (s *FiberServer) DeleteSymbolFromCategory(c *fiber.Ctx) error {
+	var symbolIDs SymbolIDs
+	if err := c.BodyParser(&symbolIDs); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	categoryID, err := utils.ParseIntParam(c, "symbol_category_id")
+	if err != nil {
+		return utils.PathParamError(c, err)
+	}
+
+	err = s.DB.DeleteSymbolFromCategory(symbolIDs, categoryID)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
+	return c.JSON(fiber.Map{"message": "Symbol deleted successfully"})
+}
+
+// UpdateAdminSymbol godoc
+// @Summary      Update a symbol (admin)
+// @Description  Updates a symbol (admin only)
+// @Tags         admin-symbols
+// @Produce      json
+// @Param        symbol  body      models.SymbolAdmin  true  "Symbol"
+// @Success      200       {object}  models.SymbolAdmin
+// @Failure      400       {object}  map[string]string
+// @Failure      401       {object}  map[string]string
+// @Failure      403       {object}  map[string]string
+// @Failure      500       {object}  map[string]string
+// @Security     Bearer
+// @Router       /api/admin/symbols/{symbol_id} [put]
+func (s *FiberServer) UpdateAdminSymbol(c *fiber.Ctx) error {
+	var symbol models.SymbolAdmin
+	if err := c.BodyParser(&symbol); err != nil {
+		return utils.BodyParserError(c, err)
+	}
+
+	res, err := s.DB.UpdateAdminSymbol(symbol)
+	if err != nil {
+		return utils.DBError(c, err)
+	}
+
+	_, _ = s.cacheAllSymbols(c.Context())
+	return c.JSON(res)
+}
+
+func (s *FiberServer) cacheAllSymbols(ctx context.Context) ([]models.Symbol, error) {
+	// Cache miss - fetch from DB
+	res, err := s.DB.GetSymbols()
+	if err != nil {
+		return nil, err
+	}
+
+	// Populate cache for next time
+	err = s.Cache.RefreshSymbols(ctx, res)
+	if err != nil {
+		return nil, err
+	}
+
+	return res, nil
 }

@@ -48,7 +48,7 @@ func NewClientWithURL(baseURL string) Client {
 
 // GetResolvedParams fetches resolved parameters from the external microservice
 func (c *client) GetResolvedParams(ctx context.Context, accountID, symbolID int) (*models.ResolvedAccountParams, error) {
-	url := fmt.Sprintf("%s/api/account/%d/symbol/%d/resolved-params", c.baseURL, accountID, symbolID)
+	url := fmt.Sprintf("%s/account/%d/symbol/%d/resolved-params", c.baseURL, accountID, symbolID)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

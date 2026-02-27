@@ -52,7 +52,7 @@ func (s *service) GetSymbolCategories() ([]models.SymbolCategory, error) {
 
 	query := `SELECT id, category, description, COALESCE(leverage, 1) AS leverage, 
 	commission, markup, slippage, long_swap, short_swap, 
-	created_at, archived_at FROM symbol_category`
+	created_at, archived_at FROM symbol_category WHERE archived_at IS NULL ORDER BY category ASC`
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -80,7 +80,7 @@ func (s *service) GetSymbolCategoryByID(id int) (models.SymbolCategory, error) {
 
 	query := `SELECT id, category, description, COALESCE(leverage, 1) AS leverage, 
 	commission, markup, slippage, long_swap, short_swap, 
-	created_at, archived_at FROM symbol_category WHERE id = ?`
+	created_at, archived_at FROM symbol_category WHERE id = ? AND archived_at IS NULL`
 
 	if err := s.db.QueryRow(query, id).Scan(&category.ID, &category.Category, &category.Description,
 		&category.Leverage, &category.Commission, &category.Markup, &category.Slippage,
@@ -101,99 +101,111 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 	}
 	defer tx.Rollback()
 
-	// Build bulk insert query for symbols
-	querySymbol := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours) VALUES `
-	var args []interface{}
-	placeholders := []string{}
+	insertSymbolQuery := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours, display_symbol) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	insertParamQuery := `INSERT INTO symbol_parameter (symbol_id, category_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 
-	for _, symbol := range symbols {
-		placeholders = append(placeholders, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-		args = append(args, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize,
-			symbol.Digit, symbol.QuoteCCY, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours)
-	}
-
-	querySymbol += strings.Join(placeholders, ", ")
-
-	result, err := tx.Exec(querySymbol, args...)
-	if err != nil {
-		return nil, err
-	}
-
-	// Get the first inserted ID
-	firstID, err := result.LastInsertId()
-	if err != nil {
-		return nil, err
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-
-	// Archive previous symbol parameters for all inserted symbols
-	symbolIDs := make([]interface{}, rowsAffected)
-	for i := int64(0); i < rowsAffected; i++ {
-		symbolIDs[i] = firstID + i
-	}
-
-	if len(symbolIDs) > 0 {
-		archivePlaceholders := strings.Repeat("?,", len(symbolIDs))
-		archivePlaceholders = strings.TrimSuffix(archivePlaceholders, ",")
-		archiveQuery := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND archived_at IS NULL`, archivePlaceholders)
-
-		archiveArgs := []interface{}{time.Now()}
-		archiveArgs = append(archiveArgs, symbolIDs...)
-
-		_, err = tx.Exec(archiveQuery, archiveArgs...)
+	for i, symbol := range symbols {
+		// Insert symbol
+		result, err := tx.Exec(insertSymbolQuery, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize, symbol.Digit, symbol.QuoteCCY, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours, symbol.DisplaySymbol)
 		if err != nil {
 			return nil, err
 		}
-	}
 
-	// Bulk insert symbol parameters
-	insertSymbolParamQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES `
-	var paramArgs []interface{}
-	paramPlaceholders := []string{}
+		newID, err := result.LastInsertId()
+		if err != nil {
+			return nil, err
+		}
+		symbols[i].ID = int(newID)
 
-	for i, symbol := range symbols {
-		symbolID := firstID + int64(i)
-		paramPlaceholders = append(paramPlaceholders, "(?, ?, ?, ?, ?, ?, ?)")
-		paramArgs = append(paramArgs, symbolID, symbol.Leverage, symbol.Commission,
+		// Insert symbol parameter
+		_, err = tx.Exec(insertParamQuery, newID, symbol.CategoryID, symbol.Leverage, symbol.Commission,
 			symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
-	}
-
-	insertSymbolParamQuery += strings.Join(paramPlaceholders, ", ")
-
-	_, err = tx.Exec(insertSymbolParamQuery, paramArgs...)
-	if err != nil {
-		return nil, err
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 
-	// Update symbols with their IDs
-	updatedSymbols := make([]models.SymbolAdmin, len(symbols))
-	for i := range symbols {
-		updatedSymbols[i] = symbols[i]
-		updatedSymbols[i].ID = int(firstID + int64(i))
+	return symbols, nil
+}
+
+func (s *service) DeleteSymbolFromCategory(symbolIDs []int, categoryID int) error {
+	if len(symbolIDs) == 0 {
+		return fmt.Errorf("no symbol IDs provided")
 	}
 
-	return updatedSymbols, nil
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	// Build placeholders for IN clause
+	placeholders := strings.Repeat("?,", len(symbolIDs))
+	placeholders = strings.TrimSuffix(placeholders, ",")
+
+	// Archive symbol category relations
+	query := fmt.Sprintf(`UPDATE symbol SET archived_at = ? WHERE id IN (%s) AND category_id = %d AND archived_at IS NULL`, placeholders, categoryID)
+	args := []interface{}{time.Now()}
+	for _, id := range symbolIDs {
+		args = append(args, id)
+	}
+
+	result, err := tx.Exec(query, args...)
+	if err != nil {
+		return err
+	}
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("symbol with ID not found")
+	}
+
+	// Archive symbol parameters
+	querySymbolParam := fmt.Sprintf(`UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id IN (%s) AND category_id = %d AND archived_at IS NULL`, placeholders, categoryID)
+	argsSymbolParam := []interface{}{time.Now()}
+	for _, id := range symbolIDs {
+		argsSymbolParam = append(argsSymbolParam, id)
+	}
+
+	resultSymbolParam, err := tx.Exec(querySymbolParam, argsSymbolParam...)
+	if err != nil {
+		return err
+	}
+	rowsAffectedSymbolParam, err := resultSymbolParam.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffectedSymbolParam == 0 {
+		return fmt.Errorf("symbol parameter with ID not found")
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
 }
 
 // SymbolRepository interface for symbol repository
 func (s *service) GetSymbols() ([]models.Symbol, error) {
 	var res []models.Symbol
 
-	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
+	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	FROM symbol s 
+	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN ( 
-		SELECT close_bid, symbol_id from minute_bars 
+		SELECT close_bid, symbol_id,
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY timestamp DESC) AS rn
+		FROM minute_bars 
 		WHERE timestamp < ? 
-		ORDER BY timestamp 
-		DESC LIMIT 1
-	) mb on s.id = mb.symbol_id`
+	) mb ON s.id = mb.symbol_id AND mb.rn = 1
+	WHERE s.archived_at IS NULL`
 
 	// Use today's date at 4:00 AM UTC
 	now := time.Now().UTC()
@@ -209,9 +221,8 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 
 	for rows.Next() {
 		var symbol models.Symbol
-		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
-			&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.Category,
+			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
 			return nil, err
 		}
 		symbol.SymbolID = symbol.ID
@@ -223,9 +234,12 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	var symbol models.Symbol
 
-	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
+	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	FROM symbol s 
+	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ?
-	WHERE s.id = ?
+	WHERE s.id = ? AND s.archived_at IS NULL
 	ORDER BY mb.timestamp DESC
 	LIMIT 1`
 
@@ -233,9 +247,8 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	now := time.Now().UTC()
 	now4AM := time.Date(now.Year(), now.Month(), now.Day(), 4, 0, 0, 0, time.UTC)
 
-	if err := s.db.QueryRow(query, now4AM, id).Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
-		&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-		&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
+	if err := s.db.QueryRow(query, now4AM, id).Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.Category,
+		&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
 		return symbol, err
 	}
 	symbol.SymbolID = symbol.ID
@@ -245,14 +258,15 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 	var res []models.Symbol
 
-	query := `SELECT s.*, COALESCE(mb.close_bid, 0) as previous_closing FROM symbol s 
-	LEFT JOIN ( 
-		SELECT close_bid, symbol_id from minute_bars 
-		WHERE timestamp < ? 
+	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+	FROM symbol s 
+	INNER JOIN symbol_category sc on s.category_id = sc.id
+	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ? 
 		ORDER BY timestamp 
 		DESC LIMIT 1
 	) mb on s.id = mb.symbol_id
-	WHERE s.category_id = ?`
+	WHERE s.category_id = ? AND s.archived_at IS NULL`
 
 	// Use today's date at 4:00 AM UTC
 	now := time.Now().UTC()
@@ -268,9 +282,8 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 
 	for rows.Next() {
 		var symbol models.Symbol
-		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description,
-			&symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.ArchivedAt, &symbol.PreviousClosing); err != nil {
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
+			&symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
 			return nil, err
 		}
 		symbol.SymbolID = symbol.ID
@@ -286,16 +299,19 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
 	var res []models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id`
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, s.display_symbol,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1
+	WHERE s.archived_at IS NULL`
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -308,7 +324,7 @@ func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
 
 	for rows.Next() {
 		var symbol models.SymbolAdmin
-		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize, &symbol.DisplaySymbol,
 			&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
 			&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
 			return nil, err
@@ -321,20 +337,22 @@ func (s *service) GetAdminSymbols() ([]models.SymbolAdmin, error) {
 func (s *service) GetAdminSymbolByID(id int) (models.SymbolAdmin, error) {
 	var symbol models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id
-	WHERE s.id = ?`
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, s.display_symbol,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1
+	WHERE s.id = ? AND s.archived_at IS NULL`
 
 	if err := s.db.QueryRow(query, id).Scan(
-		&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+		&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize, &symbol.DisplaySymbol,
 		&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
 		&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
 		return symbol, err
@@ -345,17 +363,19 @@ func (s *service) GetAdminSymbolByID(id int) (models.SymbolAdmin, error) {
 func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin, error) {
 	var res []models.SymbolAdmin
 
-	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, 
-		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at, 
-		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission, 
-		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage, 
-		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap 
-	FROM symbol s 
-	LEFT JOIN (SELECT * FROM symbol_parameter 
-		WHERE archived_at IS NULL 
-		ORDER BY created_at DESC LIMIT 1
-	) p on s.id = p.symbol_id
-	WHERE s.category_id = ?`
+	query := `SELECT s.id, s.symbol, s.category_id, s.description, s.contract_size, s.display_symbol,
+		s.digit, s.quote_ccy, s.min_lot, s.max_lot, s.lot_step, s.trading_hours, s.created_at,
+		s.updated_at, COALESCE(p.leverage, 1) AS leverage, COALESCE(p.commission, 0) AS commission,
+		COALESCE(p.markup, 0) AS markup, COALESCE(p.slippage, 0) AS slippage,
+		COALESCE(p.long_swap, 0) AS long_swap, COALESCE(p.short_swap, 0) AS short_swap
+	FROM symbol s
+	LEFT JOIN (
+		SELECT *, 
+			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY created_at DESC) AS rn
+		FROM symbol_parameter
+		WHERE archived_at IS NULL
+	) p ON s.id = p.symbol_id AND p.rn = 1
+	WHERE s.category_id = ? AND s.archived_at IS NULL`
 
 	rows, err := s.db.Query(query, categoryID)
 	if err != nil {
@@ -368,7 +388,7 @@ func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin,
 
 	for rows.Next() {
 		var symbol models.SymbolAdmin
-		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize,
+		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.CategoryID, &symbol.Description, &symbol.ContractSize, &symbol.DisplaySymbol,
 			&symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt,
 			&symbol.UpdatedAt, &symbol.Leverage, &symbol.Commission, &symbol.Markup, &symbol.Slippage, &symbol.LongSwap, &symbol.ShortSwap); err != nil {
 			return nil, err
@@ -378,6 +398,40 @@ func (s *service) GetAdminCategorySymbols(categoryID int) ([]models.SymbolAdmin,
 	return res, nil
 }
 
+func (s *service) UpdateAdminSymbol(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	// update symbol
+	updateQuery := `UPDATE symbol SET contract_size = ?, digit = ?, min_lot = ?, max_lot = ?, lot_step = ?, trading_hours = ?, display_symbol = ? WHERE id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(updateQuery, symbol.ContractSize, symbol.Digit, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours, symbol.DisplaySymbol, symbol.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// update symbol parameter
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND category_id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID, symbol.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+
+	// insert new symbol parameter
+	insertQuery := `INSERT INTO symbol_parameter (symbol_id, category_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = tx.Exec(insertQuery, symbol.ID, symbol.CategoryID, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &symbol, nil
+}
+
 func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolAdmin, error) {
 	tx, err := s.db.BeginTx(context.Background(), nil)
 	if err != nil {
@@ -385,15 +439,15 @@ func (s *service) AddSymbolParameter(symbol models.SymbolAdmin) (*models.SymbolA
 	}
 	defer tx.Rollback()
 	// archived previous symbol parameter if exists
-	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND archived_at IS NULL`
-	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID)
+	archiveQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE symbol_id = ? AND category_id = ? AND archived_at IS NULL`
+	_, err = tx.Exec(archiveQuery, time.Now(), symbol.ID, symbol.CategoryID)
 	if err != nil {
 		return nil, err
 	}
 
 	// insert new symbol parameter
-	insertQuery := `INSERT INTO symbol_parameter (symbol_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?)`
-	_, err = tx.Exec(insertQuery, symbol.ID, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
+	insertQuery := `INSERT INTO symbol_parameter (symbol_id, category_id, leverage, commission, markup, slippage, long_swap, short_swap) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = tx.Exec(insertQuery, symbol.ID, symbol.CategoryID, symbol.Leverage, symbol.Commission, symbol.Markup, symbol.Slippage, symbol.LongSwap, symbol.ShortSwap)
 	if err != nil {
 		return nil, err
 	}

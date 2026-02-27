@@ -42,6 +42,7 @@ type Service interface {
 	SetSymbolsByCategory(ctx context.Context, categoryID int, symbols []models.Symbol) error
 	GetAllSymbols(ctx context.Context) []models.Symbol
 	DeleteSymbol(ctx context.Context, name string, id int) error
+	RefreshSymbols(ctx context.Context, symbols []models.Symbol) error
 
 	// Symbol category cache operations
 	SetSymbolCategory(ctx context.Context, category models.SymbolCategory) error
@@ -49,6 +50,7 @@ type Service interface {
 	GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory
 	GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory
 	RemoveSymbolCategory(ctx context.Context, id int) error
+	RefreshSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error
 
 	// Account Group Parameters cache operations (startup)
 	GetAccountGroupSymbolCategoryParam(ctx context.Context, groupID, categoryID int) *models.AccountGroupSymbolCategoryParam
@@ -59,7 +61,7 @@ type Service interface {
 	GetAccountParameter(ctx context.Context, accountID int) *models.AccountParameter
 	GetAccountSymbolParameter(ctx context.Context, accountID, symbolID int) *models.AccountSymbolParameter
 	GetAccountSymbolParameters(ctx context.Context, accountID int) []models.AccountSymbolParameter
-	GetAccountSymbolGroup(ctx context.Context, groupID int) []models.GroupSymbolCategory
+	GetAccountSymbolGroup(ctx context.Context, groupID int) []models.SymbolGroup
 
 	// Resolved parameters cache operations
 	GetResolvedParams(ctx context.Context, accountID, symbolID int) *models.ResolvedAccountParams

@@ -3,25 +3,27 @@ FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
-COPY go.mod go.sum ./
-RUN go mod download
-
+# Copy everything from your local directory into the builder stage
 COPY . .
 
+RUN go mod download
 RUN go build -o /app/myapp ./cmd/api
 
-# Production stage
+# --- NEW STAGE ---
 FROM alpine:latest AS prod
 
 WORKDIR /app
 
-# Copy the binary from builder
+# 1. Copy the binary
 COPY --from=builder /app/myapp .
 
-# Copy FIX spec files required at runtime
+# 2. Copy FIX spec files
 COPY --from=builder /app/spec ./spec
 
-# Copy FIX config file
+# 3. Copy FIX config file (Correcting the path)
 COPY --from=builder /app/internal/fix/config.cfg ./internal/fix/config.cfg
+
+# 4. Copy the certificate
+COPY --from=builder /app/ftechnics.crt ./ftechnics.crt
 
 CMD ["/app/myapp"]

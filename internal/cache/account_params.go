@@ -114,9 +114,9 @@ func (s *service) GetResolvedParams(ctx context.Context, accountID, symbolID int
 	return &params
 }
 
-func (s *service) GetAccountSymbolGroup(ctx context.Context, groupID int) []models.GroupSymbolCategory {
+func (s *service) GetAccountSymbolGroup(ctx context.Context, groupID int) []models.SymbolGroup {
 	key := fmt.Sprintf("%s%d", grpSymGroupKeyPrefix, groupID)
-	var symbolGroup []models.GroupSymbolCategory
+	var symbolGroup []models.SymbolGroup
 	if err := s.GetJSON(ctx, key, &symbolGroup); err != nil {
 		return nil
 	}

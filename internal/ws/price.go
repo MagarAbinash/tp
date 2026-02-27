@@ -2,6 +2,7 @@ package ws
 
 import (
 	"centroid-pricing/internal/models"
+	// utils "centroid-pricing/internal/utility"
 
 	"github.com/shopspring/decimal"
 )
@@ -13,7 +14,7 @@ import (
 //   - Bid = RawBid - Markup (worse for buyer)
 //   - Ask = RawAsk + Markup (worse for seller)
 //   - Spread = (AdjustedAsk - AdjustedBid) + 2×Commission
-func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountParams) models.TickDataEnriched {
+func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountParams, sym *models.Symbol) models.TickDataEnriched {
 	if params == nil {
 		return tick
 	}
@@ -22,8 +23,19 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 
 	// Apply markup: Bid decreases, Ask increases (widens spread)
 	if !params.Markup.IsZero() {
-		adjusted.Bid = tick.Bid.Sub(params.Markup)
-		adjusted.Ask = tick.Ask.Add(params.Markup)
+		// no need to udpate bid
+		// adjusted.Bid = tick.Bid.Sub(params.Markup)
+		// adjusted.Ask = tick.Ask.Add(params.Markup)
+
+		factor := decimal.NewFromInt(10).Pow(decimal.NewFromInt(-int64(sym.Digit))) // 10^-5 = 0.00001
+		// adjusted.Bid = tick.Bid.Add(params.Markup.Mul(factor))
+		adjusted.Ask = tick.Ask.Add(params.Markup.Mul(factor)) // 0.71186 + 10 * 10^-5 = 0.71186 + 0.0001 = 0.71196
+		// adjusted.Bid = adjusted.Bid.RoundBank(int32(sym.Digit))
+		adjusted.Ask = adjusted.Ask.RoundBank(int32(sym.Digit))
+
+		// if tick.ID == 55 && params.AccountID == 33 {
+		// 	utils.LogDebug("[Calculation] symbolID: %v, factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", tick.ID, factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
+		// }
 	}
 
 	// Recalculate spread with commission

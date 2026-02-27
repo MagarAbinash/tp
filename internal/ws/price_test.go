@@ -15,7 +15,12 @@ func TestAdjustPrice_NilParams(t *testing.T) {
 		// LastPrice: decimal.NewFromFloat(1.10025),
 	}
 
-	result := AdjustPrice(tick, nil)
+	sym := &models.Symbol{
+		ID:    1,
+		Digit: 5,
+	}
+
+	result := AdjustPrice(tick, nil, sym)
 
 	if !result.Bid.Equal(tick.Bid) {
 		t.Errorf("Expected bid %v, got %v", tick.Bid, result.Bid)
@@ -39,10 +44,15 @@ func TestAdjustPrice_WithMarkup(t *testing.T) {
 		Commission: decimal.Zero,
 	}
 
-	result := AdjustPrice(tick, params)
+	sym := &models.Symbol{
+		ID:    1,
+		Digit: 5,
+	}
 
-	expectedBid := decimal.NewFromFloat(1.0999) // 1.1000 - 0.0001
-	expectedAsk := decimal.NewFromFloat(1.1006) // 1.1005 + 0.0001
+	result := AdjustPrice(tick, params, sym)
+
+	expectedBid := decimal.NewFromFloat(1.1000)  // bid unchanged (no markup on bid)
+	expectedAsk := decimal.NewFromFloat(1.10050) // 1.1005 + 0.0001*10^(-5) ≈ 1.10050 (rounded to 5 digits)
 	// expectedSpread := decimal.NewFromFloat(0.0007) // 1.1006 - 1.0999
 
 	if !result.Bid.Equal(expectedBid) {
@@ -70,7 +80,12 @@ func TestAdjustPrice_WithCommission(t *testing.T) {
 		Commission: decimal.NewFromFloat(0.5), // 0.5 per side = 1.0 total
 	}
 
-	result := AdjustPrice(tick, params)
+	sym := &models.Symbol{
+		ID:    1,
+		Digit: 5,
+	}
+
+	result := AdjustPrice(tick, params, sym)
 
 	// Bid and Ask unchanged since no markup
 	if !result.Bid.Equal(tick.Bid) {
@@ -101,12 +116,17 @@ func TestAdjustPrice_WithMarkupAndCommission(t *testing.T) {
 		Commission: decimal.NewFromFloat(0.0001),
 	}
 
-	result := AdjustPrice(tick, params)
+	sym := &models.Symbol{
+		ID:    1,
+		Digit: 5,
+	}
 
-	expectedBid := decimal.NewFromFloat(1.0999)
-	expectedAsk := decimal.NewFromFloat(1.1006)
-	// Spread = (1.1006 - 1.0999) + 2*0.0001 = 0.0007 + 0.0002 = 0.0009
-	// expectedSpread := decimal.NewFromFloat(0.0009)
+	result := AdjustPrice(tick, params, sym)
+
+	expectedBid := decimal.NewFromFloat(1.1000)  // bid unchanged (no markup on bid)
+	expectedAsk := decimal.NewFromFloat(1.10050) // 1.1005 + 0.0001*10^(-5) ≈ 1.10050 (rounded to 5 digits)
+	// Spread = (1.1006 - 1.1000) + 2*0.0001 = 0.0006 + 0.0002 = 0.0008
+	// expectedSpread := decimal.NewFromFloat(0.0008)
 
 	if !result.Bid.Equal(expectedBid) {
 		t.Errorf("Expected bid %v, got %v", expectedBid, result.Bid)

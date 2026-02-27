@@ -7,11 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/quickfixgo/enum"
 	"github.com/quickfixgo/field"
+	"github.com/quickfixgo/fix44/marketdataincrementalrefresh"
 	"github.com/quickfixgo/fix44/marketdatarequest"
 	"github.com/quickfixgo/quickfix"
 	"github.com/quickfixgo/tag"
@@ -113,6 +115,12 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	// Note: High and Low would need historical tracking which is outside the scope of this handler
 	// They remain zero unless populated from elsewhere
 
+	// Only proceed if we have BOTH bid and ask — skip partial/dirty ticks
+	if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
+		log.Printf("[MarketData] Skipping publish for %s: incomplete tick (bid=%s, ask=%s)", symbol, tickData.Bid, tickData.Ask)
+		return
+	}
+
 	// Submit tick data to worker pool for CSV writing and minute bar aggregation
 	if a.TickWorker != nil {
 		a.TickWorker.Submit(worker.TickDataJob(tickData))
@@ -131,6 +139,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
+	// utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
 	if a.WSHub != nil {
 		select {
 		case a.WSHub.Broadcast <- ws.Message{
@@ -154,6 +163,137 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 			a.WSHub.Broadcast <- ws.Message{
 				RoomID: symbol,
 				Data:   data,
+			}
+		}
+	}
+}
+
+func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Message) {
+	refresh := marketdataincrementalrefresh.FromMessage(msg)
+	noMDEntries, err := refresh.GetNoMDEntries()
+	if err != nil {
+		log.Printf("[MarketData] Failed to get NoMDEntries: %v", err)
+		return
+	}
+
+	// Use a map to track which symbols actually got updated in this packet
+	updatedSymbols := make(map[string]*models.TickDataEnriched)
+
+	for i := 0; i < noMDEntries.Len(); i++ {
+		group := noMDEntries.Get(i)
+
+		// 1. Identify the Symbol and optional suffix from MDEntryID
+		// Try Tag 55 first; fall back to deriving from MDEntryID (Tag 278)
+		var entryIDSuffix string // suffix after symbol in MDEntryID (e.g. "00", "10")
+		symbol, err := group.GetSymbol()
+		if err != nil {
+			// Fallback: derive symbol from MDEntryID (e.g. "XAUUSD00" → "XAUUSD")
+			entryID, entryErr := group.GetMDEntryID()
+			if entryErr != nil {
+				log.Printf("[MarketData] Failed to get symbol or MDEntryID: symbol=%v, entryID=%v", err, entryErr)
+				continue
+			}
+			// Match MDEntryID against known subscribed symbols
+			symbol = resolveSymbolFromEntryID(entryID)
+			if symbol == "" {
+				log.Printf("[MarketData] Could not resolve symbol from MDEntryID: %s", entryID)
+				continue
+			}
+			entryIDSuffix = entryID[len(symbol):]
+		}
+
+		// 2. Check the Action (Tag 279)
+		// 0 = New, 1 = Change, 2 = Delete
+		action, _ := group.GetMDUpdateAction()
+		if action == enum.MDUpdateAction_DELETE {
+			log.Printf("[MarketData] Skipping delete for symbol: %s", symbol)
+			continue // Skip deletes for basic price streaming
+		}
+
+		// 3. Get or Create the Tick object for this symbol
+		tick, exists := updatedSymbols[symbol]
+		if !exists {
+			tick = &models.TickDataEnriched{
+				Symbol:    symbol,
+				Timestamp: time.Now(),
+			}
+			// Fetch metadata from cache
+			if a.Cache != nil {
+				if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
+					tick.ID = sym.ID
+				}
+			}
+			updatedSymbols[symbol] = tick
+		}
+
+		// 4. Extract Price and Type
+		px, _ := group.GetMDEntryPx()
+
+		// Try Tag 269 (MDEntryType) first; if missing, derive from MDEntryID suffix
+		// Suffix convention: first char '0' = Bid, '1' = Offer (e.g. XAUUSD00 → Bid, XAUUSD10 → Offer)
+		entryType, entryTypeErr := group.GetMDEntryType()
+		if entryTypeErr != nil && len(entryIDSuffix) > 0 {
+			switch entryIDSuffix[0] {
+			case '0':
+				entryType = enum.MDEntryType_BID
+			case '1':
+				entryType = enum.MDEntryType_OFFER
+			}
+		}
+
+		switch entryType {
+		case enum.MDEntryType_BID:
+			tick.Bid = px
+		case enum.MDEntryType_OFFER:
+			tick.Ask = px
+		}
+	}
+
+	// 5. Final Broadcast
+	for symbol, tickData := range updatedSymbols {
+		// Only publish if we have BOTH bid and ask — skip partial/dirty ticks
+		if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
+			continue
+		}
+
+		if a.TickWorker != nil {
+			a.TickWorker.Submit(worker.TickDataJob(*tickData))
+		}
+
+		if a.Publisher != nil {
+			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
+		}
+
+		data, err := json.Marshal(tickData)
+		if err != nil {
+			log.Printf("[MarketData] JSON marshal error: %v", err)
+			continue
+		}
+
+		if a.WSHub != nil {
+			select {
+			case a.WSHub.Broadcast <- ws.Message{
+				RoomID: symbol,
+				Data:   data,
+			}:
+				// sent OK
+			case <-a.WSHub.Done:
+				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+				return
+			default:
+				// Channel full → drop oldest item
+				select {
+				case <-a.WSHub.Broadcast:
+					// dropped oldest message
+				default:
+					// If somehow empty, continue silently
+				}
+
+				// Now insert newest message (always accepted)
+				a.WSHub.Broadcast <- ws.Message{
+					RoomID: symbol,
+					Data:   data,
+				}
 			}
 		}
 	}
@@ -212,6 +352,7 @@ func (a *PricingApplication) sendMarketDataRequest(symbol string) {
 		field.NewSubscriptionRequestType(enum.SubscriptionRequestType_SNAPSHOT_PLUS_UPDATES),
 		field.NewMarketDepth(MarketDepth),
 	)
+	msg.Set(field.NewMDUpdateType(enum.MDUpdateType_FULL_REFRESH))
 
 	entryTypeGroup := marketdatarequest.NewNoMDEntryTypesRepeatingGroup()
 	bid := entryTypeGroup.Add()
@@ -264,6 +405,22 @@ func (a *PricingApplication) sendMarketDataUnsubscribe(symbol string) {
 	} else {
 		log.Printf("[MarketData] Unsubscribe request sent for %s", symbol)
 	}
+}
+
+// resolveSymbolFromEntryID tries to match an MDEntryID (e.g. "XAUUSD00")
+// against the subscribedSymbols map to find which symbol it belongs to.
+// Returns the longest matching symbol, or "" if no match is found.
+func resolveSymbolFromEntryID(entryID string) string {
+	subMu.Lock()
+	defer subMu.Unlock()
+
+	var best string
+	for sym := range subscribedSymbols {
+		if strings.HasPrefix(entryID, sym) && len(sym) > len(best) {
+			best = sym
+		}
+	}
+	return best
 }
 
 func debounce(symbol string, delay time.Duration, f func()) {

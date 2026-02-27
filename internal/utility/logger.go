@@ -83,6 +83,10 @@ func (l *Logger) openLogFile() error {
 	fileName := fmt.Sprintf("%s_%s.log", l.filePrefix, date)
 	filePath := filepath.Join(l.logDir, fileName)
 
+	// Check if file exists
+	_, err := os.Stat(filePath)
+	fileExists := !os.IsNotExist(err)
+
 	file, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return fmt.Errorf("failed to open log file: %w", err)
@@ -90,6 +94,12 @@ func (l *Logger) openLogFile() error {
 
 	l.file = file
 	l.logger = log.New(file, "", 0) // No prefix, we'll format manually
+
+	if fileExists {
+		timestamp := time.Now().Format("2006-01-02 15:04:05")
+		logLine := fmt.Sprintf("%s | %-7s | %s", timestamp, "INFO", "Server Restart")
+		l.logger.Println(logLine)
+	}
 
 	return nil
 }
