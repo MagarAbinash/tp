@@ -52,8 +52,8 @@ func (r *resolver) GetResolvedParams(ctx context.Context, accountID, symbolID in
 		return nil
 	}
 
-	if accountID == 33 && symbolID == 5 {
-		utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d, params=%v", accountID, symbolID, apiParams)
-	}
+	// if accountID == 33 && symbolID == 5 {
+	// 	utils.LogInfo("[ParamsResolver] Successfully fetched params for account=%d symbol=%d, params=%v", accountID, symbolID, apiParams)
+	// }
 	return apiParams
 }
