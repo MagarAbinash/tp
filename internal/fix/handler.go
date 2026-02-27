@@ -2,7 +2,6 @@ package fix
 
 import (
 	"centroid-pricing/internal/models"
-	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -140,7 +139,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
-	utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
+	// utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
 	if a.WSHub != nil {
 		select {
 		case a.WSHub.Broadcast <- ws.Message{
