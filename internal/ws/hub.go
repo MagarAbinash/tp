@@ -142,6 +142,16 @@ func (h *Hub) Run() {
 
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
+					account := h.CacheService.GetAccount(ctx, client.AccountID)
+					if account == nil {
+						log.Printf("Failed to get account for client %s", client.ID)
+						continue
+					}
+
+					symbolGroup := h.CacheService.GetSymbolGroupParam(ctx, account.GroupID, baseTick.ID)
+					if symbolGroup == nil {
+						continue
+					}
 					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
 					bar, err := GetLastMinuteBar(context.Background(), baseTick.ID, client.TimeFrame)
 					if err == nil && bar != nil {
