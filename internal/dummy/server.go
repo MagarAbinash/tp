@@ -17,7 +17,7 @@ import (
 
 const (
 	// TickInterval is the interval between simulated ticks
-	TickInterval = 500 * time.Millisecond
+	TickInterval = time.Second
 	// PriceVariation is the maximum random price variation per tick (0.002%)
 	PriceVariation = 0.00002
 	// MaxTickChangePips is the maximum absolute price change per tick in pips (0.00001 units)
@@ -104,7 +104,15 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 	d.symbolMu.Lock()
 	defer d.symbolMu.Unlock()
 
+	seenNames := make(map[string]bool)
+
 	for _, sym := range symbols {
+		if seenNames[sym.Symbol] {
+			log.Printf("[DummyServer] Skipping duplicate symbol string: %s (ID %d)", sym.Symbol, sym.ID)
+			continue
+		}
+		seenNames[sym.Symbol] = true
+
 		// Try to get the last minute bar from DB to continue from historical price
 		var basePrice decimal.Decimal
 		if d.DB != nil {
@@ -169,11 +177,6 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 	ctx := context.Background()
 
 	for _, state := range d.symbols {
-		// Only generate ticks for symbols with subscribers
-		if d.WSHub == nil || !d.WSHub.HasSubscribers(state.Symbol) {
-			continue
-		}
-
 		// Generate random price movement
 		d.updateSymbolPrice(state)
 
