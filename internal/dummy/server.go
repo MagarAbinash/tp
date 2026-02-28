@@ -4,6 +4,7 @@ import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/database"
 	"centroid-pricing/internal/models"
+	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/ws"
 	"context"
 	"encoding/json"
@@ -285,6 +286,9 @@ func (d *DummyServer) createTickData(id int, state *SymbolState) models.TickData
 
 // broadcastTick sends tick data to the websocket hub
 func (d *DummyServer) broadcastTick(symbol string, tickData models.TickDataEnriched) {
+	if symbol == "XAUUSD" {
+		utils.LogInfo("[DummyServer] XAUUSD tick data: %v", tickData)
+	}
 	data, err := json.Marshal(tickData)
 	if err != nil {
 		log.Printf("[DummyServer] JSON marshal error for %s: %v", symbol, err)
