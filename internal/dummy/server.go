@@ -33,7 +33,8 @@ type DummyServer struct {
 	Publisher    cache.Publisher
 	BarGenerator *MinuteBarGenerator
 	done         chan struct{}
-	symbols      map[int]*SymbolState
+	symbols      map[int]*SymbolState    // ID -> State
+	uniqueStates map[string]*SymbolState // Symbol Name -> State
 	symbolMu     sync.RWMutex
 }
 
@@ -64,6 +65,7 @@ func NewDummyServer(hub *ws.Hub, cacheService cache.Service, dbService database.
 		BarGenerator: NewMinuteBarGenerator(),
 		done:         make(chan struct{}),
 		symbols:      make(map[int]*SymbolState),
+		uniqueStates: make(map[string]*SymbolState),
 	}
 }
 
@@ -104,14 +106,12 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 	d.symbolMu.Lock()
 	defer d.symbolMu.Unlock()
 
-	seenNames := make(map[string]bool)
-
 	for _, sym := range symbols {
-		if seenNames[sym.Symbol] {
-			log.Printf("[DummyServer] Skipping duplicate symbol string: %s (ID %d)", sym.Symbol, sym.ID)
+		if state, exists := d.uniqueStates[sym.Symbol]; exists {
+			log.Printf("[DummyServer] Symbol %s (ID %d) sharing price state with existing instance", sym.Symbol, sym.ID)
+			d.symbols[sym.ID] = state
 			continue
 		}
-		seenNames[sym.Symbol] = true
 
 		// Try to get the last minute bar from DB to continue from historical price
 		var basePrice decimal.Decimal
@@ -133,7 +133,7 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 
 		spread := basePrice.Mul(decimal.NewFromFloat(0.0001)) // 0.01% spread
 
-		d.symbols[sym.ID] = &SymbolState{
+		newState := &SymbolState{
 			ID:            sym.ID,
 			Symbol:        sym.Symbol,
 			Bid:           basePrice,
@@ -148,6 +148,9 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 			Volume:        decimal.Zero,
 			CurrentMinute: time.Now().Truncate(time.Minute),
 		}
+
+		d.symbols[sym.ID] = newState
+		d.uniqueStates[sym.Symbol] = newState
 	}
 
 	log.Printf("[DummyServer] Initialized %d symbols", len(d.symbols))
@@ -176,24 +179,16 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 
 	ctx := context.Background()
 
-	for _, state := range d.symbols {
+	// 1. Generate ticks and broadcast once for each unique symbol name
+	for _, state := range d.uniqueStates {
 		// Generate random price movement
 		d.updateSymbolPrice(state)
 
-		// Create tick data
-		tickData := d.createTickData(state)
+		// Create WS tick data (we can use ID 0 here or state.ID, WS only cares about Symbol name for room)
+		tickData := d.createTickData(state.ID, state)
 
-		// Update minute bar generator for chart data
-		if d.BarGenerator != nil {
-			d.BarGenerator.UpdateBar(ctx, state.ID, state.Bid, state.Ask)
-		}
-
-		// Cache the current price for dummy trading (uses same Redis keys as trading service)
-		if d.Cache != nil {
-			if err := d.Cache.SetCurrentPriceFromTick(ctx, &tickData); err != nil {
-				log.Printf("[DummyServer] Failed to cache price for %s: %v", state.Symbol, err)
-			}
-		}
+		// Broadcast to websocket
+		d.broadcastTick(state.Symbol, tickData)
 
 		// Publish tick data to Redis Pub/Sub channel (for trading service subscribers)
 		if d.Publisher != nil {
@@ -201,9 +196,23 @@ func (d *DummyServer) generateAndBroadcastTicks() {
 				log.Printf("[DummyServer] Failed to publish tick data for %s: %v", state.Symbol, err)
 			}
 		}
+	}
 
-		// Broadcast to websocket
-		d.broadcastTick(state.Symbol, tickData)
+	// 2. Update cache and minute bars for EVERY specific symbol ID
+	for id, state := range d.symbols {
+		tickData := d.createTickData(id, state)
+
+		// Update minute bar generator for chart data
+		if d.BarGenerator != nil {
+			d.BarGenerator.UpdateBar(ctx, id, state.Bid, state.Ask)
+		}
+
+		// Cache the current price for dummy trading (uses same Redis keys as trading service)
+		if d.Cache != nil {
+			if err := d.Cache.SetCurrentPriceFromTick(ctx, &tickData); err != nil {
+				log.Printf("[DummyServer] Failed to cache price for %s (ID %d): %v", state.Symbol, id, err)
+			}
+		}
 	}
 }
 
@@ -258,9 +267,9 @@ func (d *DummyServer) updateSymbolPrice(state *SymbolState) {
 }
 
 // createTickData creates a TickDataEnriched object from the symbol state
-func (d *DummyServer) createTickData(state *SymbolState) models.TickDataEnriched {
+func (d *DummyServer) createTickData(id int, state *SymbolState) models.TickDataEnriched {
 	return models.TickDataEnriched{
-		ID:        state.ID,
+		ID:        id,
 		Symbol:    state.Symbol,
 		Bid:       state.Bid,
 		Ask:       state.Ask,
@@ -315,8 +324,14 @@ func (d *DummyServer) AddSymbol(id int, symbol string, basePrice decimal.Decimal
 	d.symbolMu.Lock()
 	defer d.symbolMu.Unlock()
 
+	if state, exists := d.uniqueStates[symbol]; exists {
+		log.Printf("[DummyServer] Added symbol %s (ID %d) sharing price state with existing instance", symbol, id)
+		d.symbols[id] = state
+		return
+	}
+
 	spread := basePrice.Mul(decimal.NewFromFloat(0.0001))
-	d.symbols[id] = &SymbolState{
+	newState := &SymbolState{
 		ID:            id,
 		Symbol:        symbol,
 		Bid:           basePrice,
@@ -332,6 +347,9 @@ func (d *DummyServer) AddSymbol(id int, symbol string, basePrice decimal.Decimal
 		CurrentMinute: time.Now().Truncate(time.Minute),
 	}
 
+	d.symbols[id] = newState
+	d.uniqueStates[symbol] = newState
+
 	log.Printf("[DummyServer] Added symbol %s with base price %s", symbol, basePrice.String())
 }
 
@@ -341,8 +359,20 @@ func (d *DummyServer) RemoveSymbol(id int) {
 	defer d.symbolMu.Unlock()
 
 	if state, ok := d.symbols[id]; ok {
-		log.Printf("[DummyServer] Removed symbol %s", state.Symbol)
+		log.Printf("[DummyServer] Removed symbol %s (ID %d)", state.Symbol, id)
 		delete(d.symbols, id)
+
+		// If no other IDs use this symbol name, we can clean up uniqueStates
+		inUse := false
+		for _, s := range d.symbols {
+			if s.Symbol == state.Symbol {
+				inUse = true
+				break
+			}
+		}
+		if !inUse {
+			delete(d.uniqueStates, state.Symbol)
+		}
 	}
 }
 
