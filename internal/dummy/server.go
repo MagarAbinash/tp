@@ -19,11 +19,9 @@ import (
 const (
 	// TickInterval is the interval between simulated ticks
 	TickInterval = time.Second
-	// PriceVariation is the maximum random price variation per tick (0.002%)
-	PriceVariation = 0.00002
-	// MaxTickChangePips is the maximum absolute price change per tick in pips (0.00001 units)
-	// This prevents outlier jumps on any single tick
-	MaxTickChangePips = 5
+	// PriceVariation is the maximum random price variation per tick (0.015%)
+	// A 0.015% max tick change yields around 10 to 20 pips range per minute bar.
+	PriceVariation = 0.00015
 )
 
 // DummyServer simulates market data and broadcasts to the websocket hub
@@ -232,20 +230,11 @@ func (d *DummyServer) updateSymbolPrice(state *SymbolState) {
 		state.Volume = decimal.Zero
 	}
 
-	// Random walk: -1, 0, or +1 direction
-	direction := rand.Intn(3) - 1
-	variance := decimal.NewFromFloat(PriceVariation * float64(direction))
+	// Random walk: continuous random variation between -PriceVariation and +PriceVariation
+	// This provides an aggressive yet bounded movement per tick.
+	direction := rand.Float64()*2.0 - 1.0
+	variance := decimal.NewFromFloat(PriceVariation * direction)
 	change := state.Bid.Mul(variance)
-
-	// Clamp to max tick change (MaxTickChangePips * 0.00001)
-	maxChange := decimal.NewFromFloat(float64(MaxTickChangePips) * 0.00001)
-	if change.Abs().GreaterThan(maxChange) {
-		if change.IsNegative() {
-			change = maxChange.Neg()
-		} else {
-			change = maxChange
-		}
-	}
 
 	// Update bid price and round to 5 decimal places
 	state.Bid = state.Bid.Add(change).Round(5)
