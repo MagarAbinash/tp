@@ -35,6 +35,7 @@ type Symbol struct {
 	Description     *string         `json:"symbol_description"`
 	ContractSize    int             `json:"contract_size"`
 	Digit           int             `json:"digits"`
+	PipSize         decimal.Decimal `json:"pip_size"`
 	QuoteCCY        *string         `json:"quote_currency"`
 	MinLot          decimal.Decimal `json:"min_lot"`
 	MaxLot          decimal.Decimal `json:"max_lot"`
