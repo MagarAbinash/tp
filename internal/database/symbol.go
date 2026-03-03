@@ -27,12 +27,42 @@ func (s *service) CreateSymbolCategories(category models.SymbolCategory) (models
 }
 
 func (s *service) UpdateSymbolCategories(category models.SymbolCategory) (models.SymbolCategory, error) {
-	query := `UPDATE symbol_category SET category = ?, description = ?, leverage = ?, commission = ?, markup = ?, slippage = ?, long_swap = ?, short_swap = ? WHERE id = ?`
-
-	_, err := s.db.Exec(query, category.Category, category.Description, category.Leverage, category.Commission, category.Markup, category.Slippage, category.LongSwap, category.ShortSwap, category.ID)
+	tx, err := s.db.BeginTx(context.Background(), nil)
 	if err != nil {
 		return category, err
 	}
+	defer tx.Rollback()
+
+	query := `UPDATE symbol_category SET category = ?, description = ?, leverage = ?, commission = ?, markup = ?, slippage = ?, long_swap = ?, short_swap = ? WHERE id = ?`
+	_, err = tx.Exec(query, category.Category, category.Description, category.Leverage, category.Commission, category.Markup, category.Slippage, category.LongSwap, category.ShortSwap, category.ID)
+	if err != nil {
+		return category, err
+	}
+
+	// Archive old parameters for all unarchived symbols in this category
+	archiveParamQuery := `UPDATE symbol_parameter SET archived_at = ? WHERE category_id = ? AND archived_at IS NULL`
+	now := time.Now().UTC()
+	_, err = tx.Exec(archiveParamQuery, now, category.ID)
+	if err != nil {
+		return category, err
+	}
+
+	// Bulk insert new parameters for all unarchived symbols in this category
+	insertParamQuery := `
+		INSERT INTO symbol_parameter (symbol_id, category_id, leverage, commission, markup, slippage, long_swap, short_swap)
+		SELECT id, ?, ?, ?, ?, ?, ?, ?
+		FROM symbol
+		WHERE category_id = ? AND archived_at IS NULL
+	`
+	_, err = tx.Exec(insertParamQuery, category.ID, category.Leverage, category.Commission, category.Markup, category.Slippage, category.LongSwap, category.ShortSwap, category.ID)
+	if err != nil {
+		return category, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return category, err
+	}
+
 	return category, nil
 }
 
