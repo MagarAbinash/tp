@@ -2,7 +2,6 @@ package ws
 
 import (
 	"centroid-pricing/internal/models"
-	utils "centroid-pricing/internal/utility"
 	// utils "centroid-pricing/internal/utility"
 )
 
@@ -39,9 +38,9 @@ func AdjustPrice(tick models.TickDataEnriched, params *models.ResolvedAccountPar
 		factor := sym.PipSize // 0.1 or 0.01 or 0.001
 		markupPrice := params.Markup.Mul(factor)
 		adjusted.Ask = adjusted.Ask.Add(markupPrice)
-		if params.AccountID == 43 && tick.ID == 2 {
-			utils.LogDebug("[Calculation] symbolID: %v, factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", tick.ID, factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
-		}
+		// if params.AccountID == 43 && tick.ID == 2 {
+		// 	utils.LogDebug("[Calculation] symbolID: %v, factor: %v, actual Ask: %v, adjusted Ask: %v, markup: %v, digit: %v", tick.ID, factor, tick.Ask, adjusted.Ask, params.Markup, sym.Digit)
+		// }
 	}
 
 	// Recalculate spread with commission
