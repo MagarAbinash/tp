@@ -7,6 +7,7 @@ import (
 	"centroid-pricing/internal/ws"
 	"context"
 	"log"
+	"os"
 	"sync"
 
 	"github.com/quickfixgo/enum"
@@ -92,12 +93,13 @@ func (a *PricingApplication) SubscribeAllSymbols() {
 	}
 
 	log.Printf("[FIX Subscribe] Subscribing to %d symbols from cache", len(symbols))
-	for _, symbol := range symbols {
-		a.SubscribeToMarketData(symbol.Symbol)
+	if os.Getenv("APP_ENV") == "local" {
+		a.SubscribeToMarketData("XAUUSD")
+	} else {
+		for _, symbol := range symbols {
+			a.SubscribeToMarketData(symbol.Symbol)
+		}
 	}
-
-	// Just for testing Remove later
-	// a.SubscribeToMarketData("XAUUSD")
 	log.Println("[FIX Subscribe] All symbol subscriptions initiated")
 }
 
