@@ -124,6 +124,7 @@ func (s *FiberServer) UpdateSymbolCategory(c *fiber.Ctx) error {
 	}
 
 	_, _ = s.cacheAllSymbolCategories(c.Context())
+	_, _ = s.cacheAllSymbols(c.Context())
 
 	return c.JSON(res)
 }

@@ -1367,8 +1367,14 @@ const docTemplate = `{
                 "archived_at": {
                     "type": "string"
                 },
+                "category": {
+                    "type": "string"
+                },
                 "category_id": {
                     "type": "integer"
+                },
+                "commission": {
+                    "type": "number"
                 },
                 "contract_size": {
                     "type": "integer"
@@ -1382,6 +1388,9 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "long_swap": {
+                    "type": "number"
+                },
                 "lot_step": {
                     "type": "number"
                 },
@@ -1391,10 +1400,19 @@ const docTemplate = `{
                 "min_lot": {
                     "type": "number"
                 },
+                "pip_size": {
+                    "type": "number"
+                },
                 "previous_closing": {
                     "type": "number"
                 },
                 "quote_currency": {
+                    "type": "string"
+                },
+                "short_swap": {
+                    "type": "number"
+                },
+                "spread": {
                     "type": "string"
                 },
                 "symbol": {

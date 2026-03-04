@@ -2,6 +2,7 @@ package main
 
 import (
 	"centroid-pricing/internal/cache"
+	"centroid-pricing/internal/dummy"
 	"centroid-pricing/internal/fix"
 	"centroid-pricing/internal/params"
 	"centroid-pricing/internal/scheduler"
@@ -32,6 +33,7 @@ const (
 
 var (
 	fixApp         *fix.PricingApplication
+	dummyServer    *dummy.DummyServer
 	hub            *ws.Hub
 	cacheScheduler *scheduler.CacheRefreshScheduler
 )
@@ -56,7 +58,10 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 		cacheScheduler.Stop()
 	}
 
-	// Stop FIX session
+	// Stop FIX session or dummy server
+	if dummyServer != nil {
+		dummyServer.Stop()
+	}
 	if fixApp != nil && fixApp.Initiator != nil {
 		fixApp.Initiator.Stop()
 	}
@@ -120,19 +125,26 @@ func main() {
 	paramsResolver := params.NewResolver(fiberServer.Cache, paramsClient)
 	hub = ws.NewHub(fiberServer.Cache, paramsResolver)
 
-	ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+	// Check if dummy server mode is enabled (must check early to skip DB-write operations)
+	useDummyServer := os.Getenv("USE_DUMMY_SERVER") == "true"
 
-	// Pre-populate cache with symbols and categories from database
+	// Pre-populate cache with symbols and categories from database (read-only, needed for both modes)
 	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
 
-	// Start cache refresh scheduler (runs daily at 4:00 AM)
-	cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
-	if err := cacheScheduler.Start(); err != nil {
-		log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
-	}
+	if useDummyServer {
+		// Dummy mode: Skip database write operations
+		log.Println("[DummyMode] Running in dummy server mode - database write operations disabled")
+		// Note: ws.GetLastMinuteBar will be set after dummy server is created
+	} else {
+		// Normal mode: Set up database-dependent operations
+		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
 
-	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
-	defer tickPool.Stop()
+		// Start cache refresh scheduler (runs daily at 4:00 AM)
+		cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
+		if err := cacheScheduler.Start(); err != nil {
+			log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
+		}
+	}
 
 	// Start Hub
 	go hub.Run()
@@ -140,30 +152,46 @@ func main() {
 	// Register routes with handlers
 	fiberServer.RegisterFiberRoutes(hub)
 
-	// Set WSHub in fixApp
-	fixApp.WSHub = hub
-	fixApp.TickWorker = tickPool
-	fixApp.Cache = fiberServer.Cache
-	fixApp.DB = &fiberServer.DB
-	fixApp.Publisher = cache.NewPublisher()
+	if useDummyServer {
+		// Start dummy server for simulated market data (no DB writes)
+		log.Println("Starting dummy server for simulated market data...")
+		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache, fiberServer.DB)
+		dummyServer.Start(context.Background())
 
-	// Start FIX session
-	fixStarted := make(chan error, 1)
-	go func() {
-		err := fixApp.StartFIX()
-		fixStarted <- err
-	}()
+		// Set up bar generator for chart data (must be AFTER server creation)
+		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
 
-	// Wait for FIX to start or timeout
-	select {
-	case err := <-fixStarted:
-		if err != nil {
-			log.Fatalf("Failed to start FIX session: %v", err)
+		log.Println("Dummy server started successfully - prices cached to Redis only")
+	} else {
+		// Set up FIX with tick worker (writes to DB)
+		tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
+		defer tickPool.Stop()
+
+		// Set WSHub in fixApp
+		fixApp.WSHub = hub
+		fixApp.TickWorker = tickPool
+		fixApp.Cache = fiberServer.Cache
+		fixApp.DB = &fiberServer.DB
+		fixApp.Publisher = cache.NewPublisher()
+
+		// Start FIX session for real market data
+		fixStarted := make(chan error, 1)
+		go func() {
+			err := fixApp.StartFIX()
+			fixStarted <- err
+		}()
+
+		// Wait for FIX to start or timeout
+		select {
+		case err := <-fixStarted:
+			if err != nil {
+				log.Fatalf("Failed to start FIX session: %v", err)
+			}
+			log.Println("FIX session started successfully")
+			// Note: Symbol subscriptions are now handled automatically in OnLogon callback
+		case <-time.After(FixStartTimeout):
+			log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 		}
-		log.Println("FIX session started successfully")
-		// Note: Symbol subscriptions are now handled automatically in OnLogon callback
-	case <-time.After(FixStartTimeout):
-		log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 	}
 
 	// Create a done channel to signal when the shutdown is complete
