@@ -266,7 +266,7 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	var symbol models.Symbol
 
 	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
-		CASE WHEN s.digit = 2 OR s.digit = 3 THEN 0.01 ELSE 0.0001 END as pip_value,
+		CASE WHEN s.digit = 1 THEN 0.1 WHEN s.digit = 2 OR s.digit = 3 THEN 0.01 ELSE 0.0001 END as pip_value,
 		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
 	FROM symbol s 
 	INNER JOIN symbol_category sc on s.category_id = sc.id
