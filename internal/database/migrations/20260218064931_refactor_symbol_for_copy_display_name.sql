@@ -1,9 +1,27 @@
 -- +goose Up
 -- +goose StatementBegin
 -- 1. ADD columns on symbol: display_symbol and category_id (only if they don't exist)
-ALTER TABLE symbol 
-    ADD COLUMN IF NOT EXISTS display_symbol TEXT,
-    ADD COLUMN IF NOT EXISTS category_id INTEGER DEFAULT NULL;
+SET @col_display = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'symbol' AND COLUMN_NAME = 'display_symbol'
+);
+SET @sql_add_display = IF(@col_display = 0,
+    'ALTER TABLE symbol ADD COLUMN display_symbol TEXT',
+    'SELECT "display_symbol already exists" AS msg');
+PREPARE stmt FROM @sql_add_display;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @col_cat = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'symbol' AND COLUMN_NAME = 'category_id'
+);
+SET @sql_add_cat = IF(@col_cat = 0,
+    'ALTER TABLE symbol ADD COLUMN category_id INTEGER DEFAULT NULL',
+    'SELECT "category_id already exists" AS msg');
+PREPARE stmt FROM @sql_add_cat;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- 2. UPDATE existing symbols (category_id <= 6 AND category_id != 0) with display_symbol and category_id
 UPDATE symbol s
@@ -147,13 +165,31 @@ PREPARE stmt FROM @sql_drop_fk;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- 4. Drop the category_id column
-ALTER TABLE symbol DROP COLUMN IF EXISTS category_id;
+-- 4. Drop the category_id column (only if it exists)
+SET @col_cat_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'symbol' AND COLUMN_NAME = 'category_id'
+);
+SET @sql_drop_cat = IF(@col_cat_exists > 0,
+    'ALTER TABLE symbol DROP COLUMN category_id',
+    'SELECT "category_id does not exist" AS msg');
+PREPARE stmt FROM @sql_drop_cat;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- 5. Delete duplicate symbols created for category_id > 6
 DELETE FROM symbol 
 WHERE display_symbol LIKE '%:%';
 
--- 6. Drop display_symbol column
-ALTER TABLE symbol DROP COLUMN IF EXISTS display_symbol;
+-- 6. Drop display_symbol column (only if it exists)
+SET @col_disp_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'symbol' AND COLUMN_NAME = 'display_symbol'
+);
+SET @sql_drop_disp = IF(@col_disp_exists > 0,
+    'ALTER TABLE symbol DROP COLUMN display_symbol',
+    'SELECT "display_symbol does not exist" AS msg');
+PREPARE stmt FROM @sql_drop_disp;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 -- +goose StatementEnd
