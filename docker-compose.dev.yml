@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile.prod
       target: prod
-    container_name: pricing_app_dev # Good practice to name it
+    container_name: ${SERVER_NAME}
     restart: unless-stopped
     ports:
       - "8002:${PORT}"

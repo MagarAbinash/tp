@@ -1,0 +1,23 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: prod
+    container_name: ${SERVER_NAME}
+    restart: unless-stopped
+    ports:
+      - "8002:${PORT}"
+    env_file:
+      - .env
+    volumes:
+      - ./internal:/app/internal
+      - ./tmp:/app/tmp
+      - ./data:/app/data
+    networks:
+      - lgt_network
+
+networks:
+  lgt_network:
+    external: true
+    name: lgt_network
