@@ -2,8 +2,13 @@ package main
 
 import (
 	"centroid-pricing/internal/cache"
+	"centroid-pricing/internal/dummy"
 	"centroid-pricing/internal/fix"
+	"centroid-pricing/internal/params"
+	"centroid-pricing/internal/scheduler"
 	"centroid-pricing/internal/server"
+	"centroid-pricing/internal/service"
+	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/worker"
 	"centroid-pricing/internal/ws"
 	"context"
@@ -15,6 +20,8 @@ import (
 	"syscall"
 	"time"
 
+	_ "centroid-pricing/docs"
+
 	_ "github.com/joho/godotenv/autoload"
 )
 
@@ -25,8 +32,10 @@ const (
 )
 
 var (
-	fixApp *fix.PricingApplication
-	hub    *ws.Hub
+	fixApp         *fix.PricingApplication
+	dummyServer    *dummy.DummyServer
+	hub            *ws.Hub
+	cacheScheduler *scheduler.CacheRefreshScheduler
 )
 
 func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
@@ -44,7 +53,15 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 		hub.Shutdown()
 	}
 
-	// Stop FIX session
+	// Stop cache refresh scheduler
+	if cacheScheduler != nil {
+		cacheScheduler.Stop()
+	}
+
+	// Stop FIX session or dummy server
+	if dummyServer != nil {
+		dummyServer.Stop()
+	}
 	if fixApp != nil && fixApp.Initiator != nil {
 		fixApp.Initiator.Stop()
 	}
@@ -63,36 +80,32 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 	done <- true
 }
 
-// prePopulateCache loads symbols and categories from database into Redis cache at startup
-func prePopulateCache(s *server.FiberServer) {
-	ctx := context.Background()
+// @title           Centroid Pricing API
+// @version         1.0
+// @description     API for market data pricing, symbols, and WebSocket connections.
+// @termsOfService  http://swagger.io/terms/
 
-	// Load and cache symbols
-	symbols, err := s.DB.GetSymbols()
-	if err != nil {
-		log.Printf("[Cache] Warning: Failed to load symbols from DB: %v", err)
-	} else if len(symbols) > 0 {
-		if err := s.Cache.SetAllSymbols(ctx, symbols); err != nil {
-			log.Printf("[Cache] Warning: Failed to cache symbols: %v", err)
-		} else {
-			log.Printf("[Cache] Pre-populated %d symbols into Redis", len(symbols))
-		}
-	}
+// @contact.name   API Support
+// @contact.email  support@centroid.com
 
-	// Load and cache symbol categories
-	categories, err := s.DB.GetSymbolCategories()
-	if err != nil {
-		log.Printf("[Cache] Warning: Failed to load symbol categories from DB: %v", err)
-	} else if len(categories) > 0 {
-		if err := s.Cache.SetAllSymbolCategories(ctx, categories); err != nil {
-			log.Printf("[Cache] Warning: Failed to cache symbol categories: %v", err)
-		} else {
-			log.Printf("[Cache] Pre-populated %d symbol categories into Redis", len(categories))
-		}
-	}
-}
+// @license.name  Apache 2.0
+// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
 
+// @BasePath  /
+
+// @securityDefinitions.apikey Bearer
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and JWT token.
+
+// @Security Bearer
 func main() {
+	// Initialize file logger for error logging
+	if err := utils.InitLogger("./tmp/server", "log.output"); err != nil {
+		log.Printf("Warning: Failed to initialize file logger: %v", err)
+	}
+	defer utils.CloseLogger()
+
 	// Parse PORT with proper error handling
 	portStr := os.Getenv("PORT")
 	if portStr == "" {
@@ -106,48 +119,79 @@ func main() {
 	// Initialize components
 	fixApp = fix.NewFixApp()
 	fiberServer := server.New()
-	hub = ws.NewHub()
 
-	// Pre-populate cache with symbols and categories from database
-	prePopulateCache(fiberServer)
+	// Create params resolver with cache-first, API-fallback logic
+	paramsClient := params.NewClient()
+	paramsResolver := params.NewResolver(fiberServer.Cache, paramsClient)
+	hub = ws.NewHub(fiberServer.Cache, paramsResolver)
 
-	tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
-	defer tickPool.Stop()
+	// Check if dummy server mode is enabled (must check early to skip DB-write operations)
+	useDummyServer := os.Getenv("USE_DUMMY_SERVER") == "true"
+
+	// Pre-populate cache with symbols and categories from database (read-only, needed for both modes)
+	service.PrePopulateCache(fiberServer.DB, fiberServer.Cache)
+
+	if useDummyServer {
+		// Dummy mode: Skip database write operations
+		log.Println("[DummyMode] Running in dummy server mode - database write operations disabled")
+		// Note: ws.GetLastMinuteBar will be set after dummy server is created
+	} else {
+		// Normal mode: Set up database-dependent operations
+		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+
+		// Start cache refresh scheduler (runs daily at 4:00 AM)
+		cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
+		if err := cacheScheduler.Start(); err != nil {
+			log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
+		}
+	}
 
 	// Start Hub
 	go hub.Run()
 
-	// Create subscription handlers
-	handlers := &ws.SubscriptionHandlers{
-		SubscribeFunc:   fixApp.SubscribeToMarketData,
-		UnsubscribeFunc: fixApp.UnsubscribeFromMarketData,
-	}
-
 	// Register routes with handlers
-	fiberServer.RegisterFiberRoutes(hub, handlers)
+	fiberServer.RegisterFiberRoutes(hub)
 
-	// Set WSHub in fixApp
-	fixApp.WSHub = hub
-	fixApp.TickWorker = tickPool
-	fixApp.Cache = fiberServer.Cache
-	fixApp.Publisher = cache.NewPublisher()
+	if useDummyServer {
+		// Start dummy server for simulated market data (no DB writes)
+		log.Println("Starting dummy server for simulated market data...")
+		dummyServer = dummy.NewDummyServer(hub, fiberServer.Cache, fiberServer.DB)
+		dummyServer.Start(context.Background())
 
-	// Start FIX session
-	fixStarted := make(chan error, 1)
-	go func() {
-		err := fixApp.StartFIX()
-		fixStarted <- err
-	}()
+		// Set up bar generator for chart data (must be AFTER server creation)
+		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
 
-	// Wait for FIX to start or timeout
-	select {
-	case err := <-fixStarted:
-		if err != nil {
-			log.Fatalf("Failed to start FIX session: %v", err)
+		log.Println("Dummy server started successfully - prices cached to Redis only")
+	} else {
+		// Set up FIX with tick worker (writes to DB)
+		tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
+		defer tickPool.Stop()
+
+		// Set WSHub in fixApp
+		fixApp.WSHub = hub
+		fixApp.TickWorker = tickPool
+		fixApp.Cache = fiberServer.Cache
+		fixApp.DB = &fiberServer.DB
+		fixApp.Publisher = cache.NewPublisher()
+
+		// Start FIX session for real market data
+		fixStarted := make(chan error, 1)
+		go func() {
+			err := fixApp.StartFIX()
+			fixStarted <- err
+		}()
+
+		// Wait for FIX to start or timeout
+		select {
+		case err := <-fixStarted:
+			if err != nil {
+				log.Fatalf("Failed to start FIX session: %v", err)
+			}
+			log.Println("FIX session started successfully")
+			// Note: Symbol subscriptions are now handled automatically in OnLogon callback
+		case <-time.After(FixStartTimeout):
+			log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 		}
-		log.Println("FIX session started successfully")
-	case <-time.After(FixStartTimeout):
-		log.Fatalf("FIX session startup timed out after %v", FixStartTimeout)
 	}
 
 	// Create a done channel to signal when the shutdown is complete

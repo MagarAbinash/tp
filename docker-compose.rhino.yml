@@ -1,0 +1,23 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: prod
+    container_name: ${SERVER_NAME}
+    restart: unless-stopped
+    ports:
+      - "8008:${PORT}"
+    env_file:
+      - .env
+    volumes:
+      - ./internal:/app/internal
+      - ./tmp:/app/tmp
+      - ./data:/app/data
+    networks:
+      - rhino_network
+
+networks:
+  rhino_network:
+    external: true
+    name: rhino_network

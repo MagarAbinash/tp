@@ -24,6 +24,7 @@ tmp/
 
 # .env file
 .env
+.env.*
 
 # Project build
 main
@@ -34,3 +35,8 @@ main
 
 # data directory that holds the tick data csv files
 data/
+
+# FIX config
+internal/fix/config.cfg
+spec/FIX44.xml
+ftechnics.crt
