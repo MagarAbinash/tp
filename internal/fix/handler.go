@@ -71,9 +71,12 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 
 	// Get symbol ID from cache if available
 	if a.Cache != nil {
-		if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
-			tickData.ID = sym.ID
+		sym := a.Cache.GetSymbolByName(context.Background(), symbol)
+		if sym == nil {
+			log.Printf("[MarketData] Skipping unknown symbol: %s", symbol)
+			return
 		}
+		tickData.ID = sym.ID
 	}
 	tickData.Symbol = symbol
 
@@ -219,9 +222,13 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			}
 			// Fetch metadata from cache
 			if a.Cache != nil {
-				if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym != nil {
-					tick.ID = sym.ID
+				sym := a.Cache.GetSymbolByName(context.Background(), symbol)
+				if sym == nil {
+					log.Printf("[MarketData] Skipping unknown symbol in incremental refresh: %s", symbol)
+					delete(updatedSymbols, symbol)
+					continue
 				}
+				tick.ID = sym.ID
 			}
 			updatedSymbols[symbol] = tick
 		}
@@ -309,6 +316,14 @@ func (a *PricingApplication) SubscribeToMarketData(symbol string) {
 			log.Printf("[Subscribe] Already subscribed to %s", symbol)
 			return
 		}
+
+		if a.Cache != nil {
+			if sym := a.Cache.GetSymbolByName(context.Background(), symbol); sym == nil {
+				log.Printf("[Subscribe] Cannot subscribe to %s: symbol not found in database/cache", symbol)
+				return
+			}
+		}
+
 		subscribedSymbols[symbol] = true
 		a.sendMarketDataRequest(symbol)
 		log.Printf("[Subscribe] Subscribed to market data for %s", symbol)
