@@ -116,14 +116,14 @@ func (t *TickDataWorkerPool) Stop() {
 // Submit enqueues a tick data job
 func (t *TickDataWorkerPool) Submit(job TickDataJob) {
 	if !t.running {
-		log.Printf("TickDataWorkerPool stopped, dropping job for symbol %d", job.SymbolID)
+		log.Printf("TickDataWorkerPool stopped, dropping job for symbol %d", job.ID)
 		return
 	}
 
 	select {
 	case t.jobs <- job:
 	default:
-		log.Printf("Tick data job queue full — dropping job for symbol %d", job.SymbolID)
+		log.Printf("Tick data job queue full — dropping job for symbol %d", job.ID)
 	}
 }
 
@@ -138,7 +138,7 @@ func (t *TickDataWorkerPool) worker() {
 				return
 			}
 			if err := t.processJob(job); err != nil {
-				log.Printf("Tick data worker error (symbol %d): %v", job.SymbolID, err)
+				log.Printf("Tick data worker error (symbol %d): %v", job.ID, err)
 			}
 		}
 	}
@@ -147,10 +147,10 @@ func (t *TickDataWorkerPool) worker() {
 // processJob handles CSV writing and minute bar aggregation
 func (t *TickDataWorkerPool) processJob(job TickDataJob) error {
 	if err := t.writeToCSV(job); err != nil {
-		log.Printf("Error writing to CSV for symbol %d: %v", job.SymbolID, err)
+		log.Printf("Error writing to CSV for symbol %d: %v", job.ID, err)
 	}
 	if err := t.updateMinuteBar(job); err != nil {
-		log.Printf("Error updating minute bar for symbol %d: %v", job.SymbolID, err)
+		log.Printf("Error updating minute bar for symbol %d: %v", job.ID, err)
 	}
 	return nil
 }
@@ -210,12 +210,11 @@ func (t *TickDataWorkerPool) writeToCSV(job TickDataJob) error {
 
 	record := []string{
 		fmt.Sprintf("%d", job.ID),
-		fmt.Sprintf("%d", job.SymbolID),
-		fmt.Sprintf("%s", job.Bid.StringFixed(8)),
-		fmt.Sprintf("%s", job.Ask.StringFixed(8)),
-		fmt.Sprintf("%s", job.High.StringFixed(8)),
-		fmt.Sprintf("%s", job.Low.StringFixed(8)),
-		fmt.Sprintf("%s", job.Spread.StringFixed(8)),
+		fmt.Sprintf("%s", job.Bar.Open.StringFixed(8)),
+		fmt.Sprintf("%s", job.Bar.High.StringFixed(8)),
+		fmt.Sprintf("%s", job.Bar.Low.StringFixed(8)),
+		fmt.Sprintf("%s", job.Bar.Close.StringFixed(8)),
+		fmt.Sprintf("%d", job.Bar.Volume),
 		job.Timestamp.Format(time.RFC3339),
 	}
 
@@ -229,7 +228,7 @@ func (t *TickDataWorkerPool) writeToCSV(job TickDataJob) error {
 // updateMinuteBar updates the 1-minute aggregation for the tick
 func (t *TickDataWorkerPool) updateMinuteBar(job TickDataJob) error {
 	minuteTimestamp := job.Timestamp.Truncate(time.Minute)
-	key := fmt.Sprintf("%d_%s", job.SymbolID, minuteTimestamp.Format("2006-01-02_15-04"))
+	key := fmt.Sprintf("%d_%s", job.ID, minuteTimestamp.Format("2006-01-02_15-04"))
 
 	t.aggMutex.Lock()
 	defer t.aggMutex.Unlock()
@@ -237,7 +236,7 @@ func (t *TickDataWorkerPool) updateMinuteBar(job TickDataJob) error {
 	bar, exists := t.minuteBars[key]
 	if !exists {
 		bar = &models.MinuteBar{
-			SymbolID:    job.SymbolID,
+			SymbolID:    job.ID,
 			Timestamp:   minuteTimestamp,
 			OpenBid:     job.Bid,
 			HighBid:     job.Bid,

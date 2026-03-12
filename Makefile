@@ -1,12 +1,12 @@
 # Simple Makefile for a Go project
+-include .env
+export
 
 # Build the application
 all: build test
 
 build:
 	@echo "Building..."
-	
-	
 	@go build -gcflags='all=-N -l' -o main cmd/api/main.go
 
 # Run the application
@@ -43,40 +43,54 @@ watch:
             fi; \
         fi
 
-.PHONY: all build run test clean watch docker-run docker-down itest
+# Generate Swagger documentation
+swagger:
+	@echo "Generating Swagger documentation..."
+	@if command -v swag > /dev/null; then \
+		swag init -g cmd/api/main.go -o docs; \
+		echo "Swagger docs generated in docs/"; \
+	else \
+		read -p "Go's 'swag' is not installed. Do you want to install it? [Y/n] " choice; \
+		if [ "$$choice" != "n" ] && [ "$$choice" != "N" ]; then \
+			go install github.com/swaggo/swag/cmd/swag@latest; \
+			swag init -g cmd/api/main.go -o docs; \
+			echo "Swagger docs generated in docs/"; \
+		else \
+			echo "You chose not to install swag. Exiting..."; \
+			exit 1; \
+		fi; \
+	fi
 
+.PHONY: all build run test clean watch swagger docker-run docker-down itest docker-restart-dev docker-down-dev
 
-# === Project Variables (UNCHANGED) ===
-migrationPath := "internal/database/migrations"
-
-# === LOCAL variable (UNCHANGED) ===
-dsn := danphe_price:Danphe_Pr!c3@tcp(localhost:3302)/pricing_db?parseTime=true&multiStatements=true
-LOCAL_COMPOSE := docker-compose.yml
-DB_COMPOSE := docker-compose.db.yml
-LOCAL_SERVER_NAME := pricing
-LOCAL_DB_NAME := centroid
-LOCAL_ENV_FILE = .env
-REDIS_COMPOSE := docker-compose.redis.yml
-REDIS_NAME := redis
 
 # =====================
 # == Docker Commands
 # =====================
 define compose_cmd
-docker compose --env-file $(LOCAL_ENV_FILE) -p $(LOCAL_SERVER_NAME) -f $(LOCAL_COMPOSE)
+docker compose --env-file .env -p $(SERVER_NAME) -f $(COMPOSE)
 endef
 
 define compose_redis_cmd
-docker compose --env-file $(LOCAL_ENV_FILE) -p $(REDIS_NAME) -f $(REDIS_COMPOSE)
+docker compose --env-file .env -p $(REDIS_NAME) -f $(REDIS_COMPOSE)
 endef
 
 # === Helper: Remove unused images (data-safe) ===
+network-create:
+	@# NOTE: Host Mode does not strictly use this, but keeping it for legacy cleanup
+	@docker network inspect $(NETWORK_NAME) >/dev/null 2>&1 || \
+	(echo "🌐 Creating shared network '$(NETWORK_NAME)'..." && docker network create $(NETWORK_NAME))
+
+network-down:
+	@echo "🛑 Removing shared network '$(NETWORK_NAME)'..."
+	@docker network rm $(NETWORK_NAME) 2>/dev/null || echo "⚠️ Network '$(NETWORK_NAME)' does not exist or is in use."
+
 docker-image-clean:
 	@echo "🧼 Removing unused Docker images..."
 	docker image prune -a -f
 
 docker-build:
-	@echo "🔨 Building Docker image for local..."
+	@echo "🔨 Building Docker image..."
 	$(compose_cmd) build --no-cache
 
 docker-up-redis:
@@ -84,11 +98,11 @@ docker-up-redis:
 	$(compose_redis_cmd) up -d
 
 docker-up:
-	@echo "🚀 Starting local containers..."
+	@echo "🚀 Starting containers..."
 	$(compose_cmd) up -d
 
-docker-down:
-	@echo "🛑 Stopping local containers (data safe)..."
+docker-down-local:
+	@echo "🛑 Stopping containers (data safe)..."
 	$(compose_cmd) down --remove-orphans
 
 docker-redis-down:
@@ -101,12 +115,12 @@ docker-reset:
 	$(compose_redis_cmd) down -v --remove-orphans
 
 docker-stop:
-	@echo "🧊 Stopping local containers..."
+	@echo "🧊 Stopping containers..."
 	$(compose_cmd) stop
 	$(compose_redis_cmd) stop
 
-docker-restart:
-	@echo "🔁 Restarting local: prune images, rebuild, preserve data..."
+docker-restart-local: network-create
+	@echo "🔁 Restarting: prune images, rebuild, preserve data..."
 	$(compose_cmd) down --remove-orphans
 	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
 		echo "✅ Redis is already running. Skipping Redis restart."; \
@@ -118,10 +132,39 @@ docker-restart:
 	$(MAKE) docker-image-clean
 	$(compose_cmd) build --no-cache
 	$(compose_cmd) up -d --force-recreate
+	@echo "📋 Tailing logs for development..."
 	$(compose_cmd) logs -f
 
 docker-logs:
 	$(compose_cmd) logs -f
+
+# === NEW COMMANDS FOR DEV ===
+
+docker-restart: network-create
+	@echo "🔥 [$(APP_ENV)] Restarting Service (Host Mode)..."
+	# 1. Take down the app
+	$(compose_cmd) down --remove-orphans
+	# 2. Check Redis (Ensure it is running on Host)
+	@if [ -n "$$($(compose_redis_cmd) ps -q)" ]; then \
+		echo "✅ Redis is running."; \
+	else \
+		echo "🚀 Redis not running. Starting..."; \
+		$(compose_redis_cmd) up -d; \
+	fi
+	# 3. Clean images to save space
+	$(MAKE) docker-image-clean
+	# 4. Build and Start App in Host Mode
+	$(compose_cmd) build --no-cache
+	$(compose_cmd) up -d --force-recreate
+	@echo "✅ App running on Port $(PORT)"
+
+docker-down:
+	@echo "🛑 [$(APP_ENV)] Stopping Everything..."
+	$(compose_cmd) down --remove-orphans
+	$(compose_redis_cmd) down --remove-orphans
+	@echo "✅ All services stopped."
+
+# ===============================
 
 # === Goose commands ===
 define goose_cmd

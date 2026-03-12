@@ -8,11 +8,12 @@ import (
 )
 
 const (
-	symbolByNameKeyPrefix = "symbol:name:"          // symbol:name:XAUUSD → full Symbol JSON
-	symbolByIDKeyPrefix   = "symbol:id:"            // symbol:id:1 → full Symbol JSON
-	symbolsAllKey         = "symbols:all"           // symbols:all → []Symbol JSON array
-	categoryByIDKeyPrefix = "symbol_category:id:"   // symbol_category:id:1 → full SymbolCategory JSON
-	categoriesAllKey      = "symbol_categories:all" // symbol_categories:all → []SymbolCategory JSON array
+	symbolByNameKeyPrefix      = "symbol:name:"          // symbol:name:XAUUSD → full Symbol JSON
+	symbolByIDKeyPrefix        = "symbol:id:"            // symbol:id:1 → full Symbol JSON
+	symbolsByCategoryKeyPrefix = "symbols:category:"     // symbols:category:1 → []Symbol JSON array for category
+	symbolsAllKey              = "symbols:all"           // symbols:all → []Symbol JSON array
+	categoryByIDKeyPrefix      = "symbol_category:id:"   // symbol_category:id:1 → full SymbolCategory JSON
+	categoriesAllKey           = "symbol_categories:all" // symbol_categories:all → []SymbolCategory JSON array
 )
 
 // ============================================
@@ -68,16 +69,46 @@ func (s *service) DeleteSymbol(ctx context.Context, name string, id int) error {
 	return nil
 }
 
-// SetAllSymbols caches the entire symbols array + individual symbols (never expires)
+// SetAllSymbols caches the entire symbols array + individual symbols + symbols by category (never expires)
 func (s *service) SetAllSymbols(ctx context.Context, symbols []models.Symbol) error {
 	if err := s.Set(ctx, symbolsAllKey, symbols, 0); err != nil {
 		return fmt.Errorf("failed to cache all symbols: %w", err)
 	}
-	// Also cache individual symbols for name/ID lookups
+
+	// Group symbols by category
+	categoryMap := make(map[int][]models.Symbol)
 	for _, symbol := range symbols {
 		_ = s.SetSymbol(ctx, symbol)
+		if symbol.CategoryID != nil {
+			categoryMap[*symbol.CategoryID] = append(categoryMap[*symbol.CategoryID], symbol)
+		}
+	}
+
+	// Cache symbols by category
+	for categoryID, categorySymbols := range categoryMap {
+		_ = s.SetSymbolsByCategory(ctx, categoryID, categorySymbols)
+	}
+
+	return nil
+}
+
+// SetSymbolsByCategory stores symbols for a specific category (never expires)
+func (s *service) SetSymbolsByCategory(ctx context.Context, categoryID int, symbols []models.Symbol) error {
+	key := symbolsByCategoryKeyPrefix + strconv.Itoa(categoryID)
+	if err := s.Set(ctx, key, symbols, 0); err != nil {
+		return fmt.Errorf("failed to cache symbols for category %d: %w", categoryID, err)
 	}
 	return nil
+}
+
+// GetSymbolsByCategoryID retrieves all symbols for a given category ID
+func (s *service) GetSymbolsByCategoryID(ctx context.Context, categoryID int) []models.Symbol {
+	key := symbolsByCategoryKeyPrefix + strconv.Itoa(categoryID)
+	var symbols []models.Symbol
+	if err := s.GetJSON(ctx, key, &symbols); err != nil {
+		return nil
+	}
+	return symbols
 }
 
 // GetAllSymbols retrieves the cached symbols array
@@ -87,6 +118,41 @@ func (s *service) GetAllSymbols(ctx context.Context) []models.Symbol {
 		return nil
 	}
 	return symbols
+}
+
+// RefreshSymbols clears all symbol-related keys from cache and restores them with the provided symbols.
+func (s *service) RefreshSymbols(ctx context.Context, symbols []models.Symbol) error {
+	// Define all symbol-related key patterns to clear
+	patterns := []string{
+		symbolByNameKeyPrefix + "*",
+		symbolByIDKeyPrefix + "*",
+		symbolsByCategoryKeyPrefix + "*",
+	}
+
+	// Scan and delete keys matching each pattern
+	for _, pattern := range patterns {
+		iter := s.client.Scan(ctx, 0, pattern, 0).Iterator()
+		for iter.Next(ctx) {
+			if err := s.client.Del(ctx, iter.Val()).Err(); err != nil {
+				return fmt.Errorf("failed to delete key %s: %w", iter.Val(), err)
+			}
+		}
+		if err := iter.Err(); err != nil {
+			return fmt.Errorf("failed to scan keys with pattern %s: %w", pattern, err)
+		}
+	}
+
+	// Delete the "all symbols" key
+	if err := s.Delete(ctx, symbolsAllKey); err != nil {
+		return fmt.Errorf("failed to delete all symbols key: %w", err)
+	}
+
+	// Restore symbols in cache
+	if err := s.SetAllSymbols(ctx, symbols); err != nil {
+		return fmt.Errorf("failed to restore symbols in cache: %w", err)
+	}
+
+	return nil
 }
 
 // ============================================
@@ -131,4 +197,53 @@ func (s *service) GetAllSymbolCategories(ctx context.Context) []models.SymbolCat
 		return nil
 	}
 	return categories
+}
+
+// RefreshSymbolCategories clears all symbol category-related keys from cache and restores them with the provided categories.
+func (s *service) RefreshSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error {
+	// Scan and delete keys matching the category ID pattern
+	pattern := categoryByIDKeyPrefix + "*"
+	iter := s.client.Scan(ctx, 0, pattern, 0).Iterator()
+	for iter.Next(ctx) {
+		if err := s.client.Del(ctx, iter.Val()).Err(); err != nil {
+			return fmt.Errorf("failed to delete key %s: %w", iter.Val(), err)
+		}
+	}
+	if err := iter.Err(); err != nil {
+		return fmt.Errorf("failed to scan keys with pattern %s: %w", pattern, err)
+	}
+
+	// Delete the "all categories" key
+	if err := s.Delete(ctx, categoriesAllKey); err != nil {
+		return fmt.Errorf("failed to delete all categories key: %w", err)
+	}
+
+	// Restore categories in cache
+	if err := s.SetAllSymbolCategories(ctx, categories); err != nil {
+		return fmt.Errorf("failed to restore symbol categories in cache: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) UpdateSymbolCategory(ctx context.Context, category models.SymbolCategory) error {
+	// Update individual category cache
+	if err := s.SetSymbolCategory(ctx, category); err != nil {
+		return err
+	}
+
+	// Invalidate the all-categories cache to force fresh fetch on next request
+	if err := s.Delete(ctx, categoriesAllKey); err != nil {
+		return fmt.Errorf("failed to invalidate all categories cache: %w", err)
+	}
+
+	return nil
+}
+
+func (s *service) RemoveSymbolCategory(ctx context.Context, id int) error {
+	key := categoryByIDKeyPrefix + strconv.Itoa(id)
+	if err := s.Delete(ctx, key); err != nil {
+		return fmt.Errorf("failed to delete symbol category %d from cache: %w", id, err)
+	}
+	return nil
 }

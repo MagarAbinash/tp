@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/shopspring/decimal"
 )
 
 // Service represents a service that interacts with Redis cache.
@@ -37,18 +38,44 @@ type Service interface {
 	SetAllSymbols(ctx context.Context, symbols []models.Symbol) error
 	GetSymbolByName(ctx context.Context, name string) *models.Symbol
 	GetSymbolByID(ctx context.Context, id int) *models.Symbol
+	GetSymbolsByCategoryID(ctx context.Context, categoryID int) []models.Symbol
+	SetSymbolsByCategory(ctx context.Context, categoryID int, symbols []models.Symbol) error
 	GetAllSymbols(ctx context.Context) []models.Symbol
 	DeleteSymbol(ctx context.Context, name string, id int) error
+	RefreshSymbols(ctx context.Context, symbols []models.Symbol) error
 
 	// Symbol category cache operations
 	SetSymbolCategory(ctx context.Context, category models.SymbolCategory) error
 	SetAllSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error
 	GetSymbolCategoryByID(ctx context.Context, id int) *models.SymbolCategory
 	GetAllSymbolCategories(ctx context.Context) []models.SymbolCategory
+	RemoveSymbolCategory(ctx context.Context, id int) error
+	RefreshSymbolCategories(ctx context.Context, categories []models.SymbolCategory) error
 
-	// Account parameter cache operations
-	GetAccountParams(ctx context.Context, accountID int) (*models.AccountParams, error)
-	SetAccountParams(ctx context.Context, params models.AccountParams) error
+	// Account Group Parameters cache operations (startup)
+	GetAccountGroupSymbolCategoryParam(ctx context.Context, groupID, categoryID int) *models.AccountGroupSymbolCategoryParam
+	GetSymbolGroupParam(ctx context.Context, groupID, symbolID int) *models.AccountGroupSymbolParam
+
+	// Account cache operations (login/logout)
+	GetAccount(ctx context.Context, accountID int) *models.Account
+	GetAccountParameter(ctx context.Context, accountID int) *models.AccountParameter
+	GetAccountSymbolParameter(ctx context.Context, accountID, symbolID int) *models.AccountSymbolParameter
+	GetAccountSymbolParameters(ctx context.Context, accountID int) []models.AccountSymbolParameter
+	GetAccountSymbolGroup(ctx context.Context, groupID int) []models.SymbolGroup
+
+	// Resolved parameters cache operations
+	GetResolvedParams(ctx context.Context, accountID, symbolID int) *models.ResolvedAccountParams
+
+	// Symbol price cache operations (for dummy trading)
+	SetCurrentPrice(ctx context.Context, price *models.CurrentPrice) error
+	SetCurrentPriceFromTick(ctx context.Context, tick *models.TickDataEnriched) error
+	GetCurrentPriceByID(ctx context.Context, symbolID int) *models.CurrentPrice
+	GetCurrentPriceByName(ctx context.Context, symbol string) *models.CurrentPrice
+	GetBidByID(ctx context.Context, symbolID int) decimal.Decimal
+	GetAskByID(ctx context.Context, symbolID int) decimal.Decimal
+	GetBidByName(ctx context.Context, symbol string) decimal.Decimal
+	GetAskByName(ctx context.Context, symbol string) decimal.Decimal
+	DeletePrice(ctx context.Context, symbolID int, symbol string) error
 }
 
 type service struct {

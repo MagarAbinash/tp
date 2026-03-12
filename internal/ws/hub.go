@@ -1,7 +1,10 @@
 package ws
 
 import (
+	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/models"
+	"centroid-pricing/internal/params"
+	"context"
 	"encoding/json"
 	"log"
 	"sync"
@@ -13,11 +16,14 @@ const (
 	ClientSendBufferSize = 10000
 )
 
+var (
+	GetLastMinuteBar func(ctx context.Context, symbolID int, timeframe string) (*models.MinuteBar, error)
+)
+
 type WSMessage struct {
-	Event   string `json:"event"`
-	RoomID  string `json:"room_id,omitempty"`
-	Sender  string `json:"sender,omitempty"`
-	Message string `json:"message"`
+	Event     string `json:"a"`
+	RoomID    string `json:"id"`
+	TimeFrame string `json:"tf"`
 }
 
 type Client struct {
@@ -26,8 +32,8 @@ type Client struct {
 	Conn            *websocket.Conn
 	Send            chan []byte
 	subscriptionsMu sync.RWMutex
-	Subscriptions   map[string]bool       // rooms subscribed to
-	Params          *models.AccountParams // Account-specific pricing parameters
+	Subscriptions   map[string]bool // rooms subscribed to
+	TimeFrame       string
 }
 
 func (c *Client) Subscribe(roomID string) {
@@ -64,12 +70,14 @@ func (h *Hub) HasSubscribers(symbol string) bool {
 }
 
 type Hub struct {
-	Clients    map[string]*Client
-	clientMu   sync.RWMutex
-	Register   chan *Client
-	Unregister chan *Client
-	Broadcast  chan Message
-	Done       chan struct{}
+	Clients        map[string]*Client
+	clientMu       sync.RWMutex
+	Register       chan *Client
+	Unregister     chan *Client
+	Broadcast      chan Message
+	Done           chan struct{}
+	CacheService   cache.Service   // For symbol lookups
+	ParamsResolver params.Resolver // For resolved account params (cache + API fallback)
 }
 
 type Message struct {
@@ -77,13 +85,15 @@ type Message struct {
 	Data   []byte
 }
 
-func NewHub() *Hub {
+func NewHub(cacheService cache.Service, paramsResolver params.Resolver) *Hub {
 	return &Hub{
-		Clients:    make(map[string]*Client),
-		Register:   make(chan *Client),
-		Unregister: make(chan *Client),
-		Broadcast:  make(chan Message),
-		Done:       make(chan struct{}, 1),
+		Clients:        make(map[string]*Client),
+		Register:       make(chan *Client),
+		Unregister:     make(chan *Client),
+		Broadcast:      make(chan Message),
+		Done:           make(chan struct{}, 1),
+		CacheService:   cacheService,
+		ParamsResolver: paramsResolver,
 	}
 }
 
@@ -127,10 +137,32 @@ func (h *Hub) Run() {
 				continue
 			}
 
+			ctx := context.Background()
+			symbol := h.CacheService.GetSymbolByID(ctx, baseTick.ID)
+
 			for _, client := range clients {
 				if client.IsSubscribed(message.RoomID) {
+					account := h.CacheService.GetAccount(ctx, client.AccountID)
+					if account == nil {
+						log.Printf("Failed to get account for client %s", client.ID)
+						continue
+					}
+
+					symbolGroup := h.CacheService.GetSymbolGroupParam(ctx, account.GroupID, baseTick.ID)
+					if symbolGroup == nil {
+						continue
+					}
+					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
+					bar, err := GetLastMinuteBar(context.Background(), baseTick.ID, client.TimeFrame)
+					if err == nil && bar != nil {
+						baseTick.Bar.Open = bar.OpenBid
+						baseTick.Bar.High = bar.HighBid
+						baseTick.Bar.Low = bar.LowBid
+						baseTick.Bar.Close = bar.CloseBid
+					}
+
 					// Apply per-client price adjustments
-					adjustedTick := AdjustPrice(baseTick, client.Params)
+					adjustedTick := AdjustPrice(baseTick, params, symbol)
 					adjustedData, err := json.Marshal(adjustedTick)
 					if err != nil {
 						log.Printf("Failed to marshal adjusted tick: %v", err)
