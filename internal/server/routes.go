@@ -29,8 +29,10 @@ func (s *FiberServer) RegisterFiberRoutes(hub *ws.Hub) {
 		// internal  = middleware.InternalOnly()
 	)
 
-	// Swagger documentation route
-	s.App.Get("/swagger/*", swagger.HandlerDefault)
+	if os.Getenv("APP_ENV") == "local" || os.Getenv("APP_ENV") == "dev" {
+		// Swagger documentation route
+		s.App.Get("/swagger/*", swagger.HandlerDefault)
+	}
 
 	s.App.Get("/", s.HelloWorldHandler)
 
