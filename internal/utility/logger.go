@@ -93,7 +93,9 @@ func (l *Logger) openLogFile() error {
 	}
 
 	l.file = file
-	l.logger = log.New(file, "", 0) // No prefix, we'll format manually
+	// Use MultiWriter to log to both file and stdout
+	multiWriter := io.MultiWriter(os.Stdout, file)
+	l.logger = log.New(multiWriter, "", 0) // No prefix, we'll format manually
 
 	if fileExists {
 		timestamp := time.Now().Format("2006-01-02 15:04:05")
