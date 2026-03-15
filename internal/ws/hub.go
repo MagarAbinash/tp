@@ -150,6 +150,7 @@ func (h *Hub) Run() {
 
 					symbolGroup := h.CacheService.GetSymbolGroupParam(ctx, account.GroupID, baseTick.ID)
 					if symbolGroup == nil {
+						log.Printf("Failed to get symbol group param for client %s", client.ID)
 						continue
 					}
 					params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
