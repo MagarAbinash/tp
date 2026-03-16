@@ -231,7 +231,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 	FROM symbol s 
 	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN ( 
-		SELECT close_bid, symbol_id,
+		SELECT close_bid, symbol_id, close_ask,
 			ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY timestamp DESC) AS rn
 		FROM minute_bars 
 		WHERE timestamp < ? 
