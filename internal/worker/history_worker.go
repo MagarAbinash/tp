@@ -344,6 +344,9 @@ func GetTickDataWorker() *TickDataWorkerPool {
 
 // GetUnflushedBars returns all minute bars for a symbol that haven't been flushed to DB yet
 func (t *TickDataWorkerPool) GetUnflushedBars(symbolID int) []models.MinuteBar {
+	if t == nil {
+		return nil
+	}
 	t.aggMutex.RLock()
 	defer t.aggMutex.RUnlock()
 

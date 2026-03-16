@@ -37,7 +37,11 @@ func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
 	}
 
 	// Get unflushed bars from worker to include "in-progress" data
-	unflushedBars := worker.GetTickDataWorker().GetUnflushedBars(req.SymbolID)
+	workerPool := worker.GetTickDataWorker()
+	var unflushedBars []models.MinuteBar
+	if workerPool != nil {
+		unflushedBars = workerPool.GetUnflushedBars(req.SymbolID)
+	}
 
 	// Merge unflushed bars if they are within the requested time range and not already in bars
 	if len(unflushedBars) > 0 {
