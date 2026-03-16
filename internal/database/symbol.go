@@ -227,7 +227,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 
 	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
 		CASE WHEN s.digit = 2 OR s.digit = 3 THEN 0.01 ELSE 0.0001 END as pip_value,
-		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing, COALESCE(mb.close_ask, 0) as previous_closing_ask
 	FROM symbol s 
 	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN ( 
@@ -253,7 +253,7 @@ func (s *service) GetSymbols() ([]models.Symbol, error) {
 	for rows.Next() {
 		var symbol models.Symbol
 		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.Category,
-			&symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
+			&symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.LTPBid, &symbol.LTPAsk); err != nil {
 			return nil, err
 		}
 		symbol.SymbolID = symbol.ID
@@ -267,7 +267,7 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 
 	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
 		CASE WHEN s.digit = 1 THEN 0.1 WHEN s.digit = 2 OR s.digit = 3 THEN 0.01 ELSE 0.0001 END as pip_value,
-		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing, COALESCE(mb.close_ask, 0) as previous_closing_ask
 	FROM symbol s 
 	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ?
@@ -280,7 +280,7 @@ func (s *service) GetSymbolByID(id int) (models.Symbol, error) {
 	now4AM := time.Date(now.Year(), now.Month(), now.Day(), 4, 0, 0, 0, time.UTC)
 
 	if err := s.db.QueryRow(query, now4AM, id).Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot, &symbol.Category,
-		&symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
+		&symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.LTPBid, &symbol.LTPAsk); err != nil {
 		return symbol, err
 	}
 	symbol.SymbolID = symbol.ID
@@ -292,7 +292,7 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 
 	query := `SELECT s.id, s.symbol, s.description, s.contract_size, s.digit, s.quote_ccy, s.min_lot, s.max_lot, sc.category, 
 		CASE WHEN s.digit = 2 OR s.digit = 3 THEN 0.01 ELSE 0.0001 END as pip_value,
-		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing 
+		s.lot_step, s.trading_hours, s.created_at, s.updated_at, COALESCE(s.category_id, 0) as category_id, COALESCE(mb.close_bid, 0) as previous_closing, COALESCE(mb.close_ask, 0) as previous_closing_ask
 	FROM symbol s 
 	INNER JOIN symbol_category sc on s.category_id = sc.id
 	LEFT JOIN minute_bars mb ON s.id = mb.symbol_id AND mb.timestamp < ? 
@@ -316,7 +316,7 @@ func (s *service) GetCategorySymbols(categoryID int) ([]models.Symbol, error) {
 	for rows.Next() {
 		var symbol models.Symbol
 		if err := rows.Scan(&symbol.ID, &symbol.Symbol, &symbol.Description, &symbol.ContractSize, &symbol.Digit, &symbol.QuoteCCY, &symbol.MinLot, &symbol.MaxLot,
-			&symbol.Category, &symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.PreviousClosing); err != nil {
+			&symbol.Category, &symbol.PipSize, &symbol.LotStep, &symbol.TradingHours, &symbol.CreatedAt, &symbol.UpdatedAt, &symbol.CategoryID, &symbol.LTPBid, &symbol.LTPAsk); err != nil {
 			return nil, err
 		}
 		symbol.SymbolID = symbol.ID
