@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -339,4 +340,27 @@ func (t *TickDataWorkerPool) closeCSVFile() {
 // GetTickDataWorker returns the global tick data worker instance
 func GetTickDataWorker() *TickDataWorkerPool {
 	return tickDataWorker
+}
+
+// GetUnflushedBars returns all minute bars for a symbol that haven't been flushed to DB yet
+func (t *TickDataWorkerPool) GetUnflushedBars(symbolID int) []models.MinuteBar {
+	if t == nil {
+		return nil
+	}
+	t.aggMutex.RLock()
+	defer t.aggMutex.RUnlock()
+
+	var bars []models.MinuteBar
+	for _, bar := range t.minuteBars {
+		if bar.SymbolID == symbolID {
+			bars = append(bars, *bar)
+		}
+	}
+
+	// Sort by timestamp DESC (newest first) to match DB behavior
+	sort.Slice(bars, func(i, j int) bool {
+		return bars[i].Timestamp.After(bars[j].Timestamp)
+	})
+
+	return bars
 }

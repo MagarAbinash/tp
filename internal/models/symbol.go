@@ -27,28 +27,29 @@ import (
 //         }
 
 type Symbol struct {
-	ID              int             `json:"id"`
-	SymbolID        int             `json:"symbol_id"`
-	Symbol          string          `json:"symbol"`
-	CategoryID      *int            `json:"category_id"`
-	Category        string          `json:"category"`
-	Description     *string         `json:"symbol_description"`
-	ContractSize    int             `json:"contract_size"`
-	Digit           int             `json:"digits"`
-	PipSize         decimal.Decimal `json:"pip_size"`
-	QuoteCCY        *string         `json:"quote_currency"`
-	MinLot          decimal.Decimal `json:"min_lot"`
-	MaxLot          decimal.Decimal `json:"max_lot"`
-	LotStep         decimal.Decimal `json:"lot_step"`
-	TradingHours    *string         `json:"trading_hours"`
-	PreviousClosing decimal.Decimal `json:"previous_closing"`
-	Commission      decimal.Decimal `json:"commission"`
-	Markup          string          `json:"spread"`
-	LongSwap        decimal.Decimal `json:"long_swap"`
-	ShortSwap       decimal.Decimal `json:"short_swap"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
-	ArchivedAt      *time.Time      `json:"archived_at"`
+	ID           int             `json:"id"`
+	SymbolID     int             `json:"symbol_id"`
+	Symbol       string          `json:"symbol"`
+	CategoryID   *int            `json:"category_id"`
+	Category     string          `json:"category"`
+	Description  *string         `json:"symbol_description"`
+	ContractSize int             `json:"contract_size"`
+	Digit        int             `json:"digits"`
+	PipSize      decimal.Decimal `json:"pip_size"`
+	QuoteCCY     *string         `json:"quote_currency"`
+	MinLot       decimal.Decimal `json:"min_lot"`
+	MaxLot       decimal.Decimal `json:"max_lot"`
+	LotStep      decimal.Decimal `json:"lot_step"`
+	TradingHours *string         `json:"trading_hours"`
+	LTPBid       decimal.Decimal `json:"previous_closing"`
+	LTPAsk       decimal.Decimal `json:"previous_closing_ask"`
+	Commission   decimal.Decimal `json:"commission"`
+	Markup       string          `json:"spread"`
+	LongSwap     decimal.Decimal `json:"long_swap"`
+	ShortSwap    decimal.Decimal `json:"short_swap"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+	ArchivedAt   *time.Time      `json:"archived_at"`
 }
 
 type SymbolParameter struct {

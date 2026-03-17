@@ -127,7 +127,6 @@ func (s *service) GetMinuteBars(ctx context.Context, symbolID int, start, end ti
 }
 
 // GetLatestMinuteBars retrieves the latest N bars per symbol
-// GetLatestMinuteBars retrieves the latest N bars per symbol
 func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int, tf string) (*models.MinuteBarResponse, error) {
 	// Parse the timeframe
 	minutes, err := parseTimeframeToMinutes(tf)
@@ -147,7 +146,7 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 		SELECT timestamp, open_bid, high_bid, low_bid, close_bid, volume
 		FROM minute_bars
 		WHERE symbol_id = ?
-		  AND timestamp < ?
+		  AND timestamp <= ?
 		ORDER BY timestamp DESC
 		LIMIT ?
 	`
@@ -201,7 +200,7 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 					MIN(low_bid) as low,
 					SUM(volume) as vol
 				FROM minute_bars
-				WHERE symbol_id = ? AND timestamp < ?
+				WHERE symbol_id = ? AND timestamp <= ?
 				GROUP BY bucket_val
 				ORDER BY bucket_val DESC
 				LIMIT ?
@@ -248,7 +247,7 @@ func (s *service) GetLatestMinuteBars(symbolID int, before time.Time, limit int,
 		return nil, nil
 	}
 
-	bars.LastBarTime = bars.Bars[length-1].Timestamp
+	bars.LastBarTime = bars.Bars[0].Timestamp
 
 	return &bars, nil
 }
@@ -313,7 +312,7 @@ func (s *service) getLastSingleMinuteBar(ctx context.Context, symbolID int) (*mo
 			   open_ask, high_ask, low_ask, close_ask, tick_count, volume,
 			   last_updated, created_at
 		FROM minute_bars
-		WHERE symbol_id = ? AND timestamp < ?
+		WHERE symbol_id = ? AND timestamp <= ?
 		ORDER BY timestamp DESC
 		LIMIT 1
 	`
@@ -352,7 +351,7 @@ func (s *service) getAggregatedBar(ctx context.Context, symbolID int, minuteCoun
 			   open_ask, high_ask, low_ask, close_ask, tick_count, volume,
 			   last_updated, created_at
 		FROM minute_bars
-		WHERE symbol_id = ? AND timestamp < ?
+		WHERE symbol_id = ? AND timestamp <= ?
 		ORDER BY timestamp DESC
 		LIMIT ?
 	`
