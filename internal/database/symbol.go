@@ -162,6 +162,51 @@ func (s *service) AddSymbolToCategory(symbols []models.SymbolAdmin) ([]models.Sy
 	return symbols, nil
 }
 
+func (s *service) InsertSymbols(symbols []models.SymbolSeed) error {
+	if len(symbols) == 0 {
+		return fmt.Errorf("no symbols provided")
+	}
+
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	checkQuery := `SELECT id FROM symbol WHERE symbol = ? LIMIT 1`
+	insertSymbolQuery := `INSERT INTO symbol (symbol, category_id, description, contract_size, digit, quote_ccy, min_lot, max_lot, lot_step, trading_hours, display_symbol) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	updateSymbolQuery := `UPDATE symbol SET category_id = ?, description = ?, contract_size = ?, digit = ?, quote_ccy = ?, min_lot = ?, max_lot = ?, lot_step = ?, trading_hours = ?, display_symbol = ? WHERE id = ?`
+
+	for _, symbol := range symbols {
+		var existingID int
+		err := tx.QueryRow(checkQuery, symbol.Symbol).Scan(&existingID)
+
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+
+		if err == nil && existingID > 0 {
+			// Update
+			_, err = tx.Exec(updateSymbolQuery, symbol.CategoryID, symbol.Description, symbol.ContractSize, symbol.Digit, symbol.QuoteCcy, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours, symbol.Symbol, existingID)
+			if err != nil {
+				return err
+			}
+		} else {
+			// Insert
+			_, err = tx.Exec(insertSymbolQuery, symbol.Symbol, symbol.CategoryID, symbol.Description, symbol.ContractSize, symbol.Digit, symbol.QuoteCcy, symbol.MinLot, symbol.MaxLot, symbol.LotStep, symbol.TradingHours, symbol.Symbol)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (s *service) DeleteSymbolFromCategory(symbolIDs []int, categoryID int) error {
 	if len(symbolIDs) == 0 {
 		return fmt.Errorf("no symbol IDs provided")

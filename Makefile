@@ -196,4 +196,8 @@ goose-fix:
 # ===  Seeder Commands ===
 seed-data:
 	@echo "Seeding database..."
-	@go run internal/database/seeder/seed_data.go
+	@PRICING_DB_HOST=127.0.0.1 go run internal/database/seeder/seed_data.go
+
+seed-symbols:
+	@echo "Seeding symbols from CSV..."
+	@PRICING_DB_HOST=127.0.0.1 go run cmd/seed/main.go -file $(or $(FILE),seed_symbols.csv)
