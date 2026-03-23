@@ -43,6 +43,7 @@ type Service interface {
 	UpdateAdminSymbol(symbol models.SymbolAdmin) (*models.SymbolAdmin, error)
 	AddSymbolToCategory(symbol []models.SymbolAdmin) ([]models.SymbolAdmin, error)
 	DeleteSymbolFromCategory(symbolIDs []int, categoryID int) error
+	InsertSymbols(symbols []models.SymbolSeed) error
 
 	// Minute Bars
 	CreateMinuteBars(ctx context.Context, bar models.MinuteBar) (*models.MinuteBar, error)
