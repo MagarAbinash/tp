@@ -150,3 +150,44 @@ func (s SymbolAdmin) Validate(method string) error {
 	}
 	return nil
 }
+
+type SymbolSeed struct {
+	Symbol       string          `db:"symbol"`
+	CategoryID   *int            `db:"category_id"`
+	Description  *string         `db:"description"`
+	ContractSize int             `db:"contract_size"`
+	Digit        int             `db:"digit"`
+	QuoteCcy     *string         `db:"quote_ccy"`
+	MinLot       decimal.Decimal `db:"min_lot"`
+	MaxLot       decimal.Decimal `db:"max_lot"`
+	LotStep      decimal.Decimal `db:"lot_step"`
+	TradingHours *string         `db:"trading_hours"`
+}
+
+func (s SymbolSeed) Validate() error {
+	if s.Symbol == "" {
+		return errors.New("symbol name is required")
+	}
+	if s.CategoryID == nil {
+		return errors.New("category id is required")
+	}
+	if s.ContractSize <= 0 {
+		return errors.New("contract size is required")
+	}
+	if s.Digit <= 0 || s.Digit > 10 {
+		return errors.New("digit must be between 1 and 10")
+	}
+	if s.MinLot.LessThan(decimal.Zero) {
+		return errors.New("min lot is required")
+	}
+	if s.MaxLot.LessThan(decimal.Zero) {
+		return errors.New("max lot is required")
+	}
+	if s.LotStep.LessThan(decimal.Zero) {
+		return errors.New("lot step is required")
+	}
+	if s.TradingHours == nil {
+		return errors.New("trading hours is required")
+	}
+	return nil
+}
