@@ -7,7 +7,7 @@ services:
     container_name: ${SERVER_NAME}
     restart: unless-stopped
     ports:
-      - "8002:${PORT}"
+      - "8012:${PORT}"
     env_file:
       - .env
     volumes:

@@ -1,7 +1,9 @@
 name: CI/CD Pipeline
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - release/lgt
 
 jobs:
   build:
@@ -55,8 +57,8 @@ jobs:
         run: |
           echo "📈 Pulling latest code and scaling containers..."
           ssh abinash@68.178.170.153 '
-            cd /home/abinash/dev/api/daafe-pricing &&
-            git pull origin dev &&
+            cd /home/abinash/lgt/api/daafe-pricing &&
+            git pull origin release/lgt &&
             make docker-restart
           '
 
