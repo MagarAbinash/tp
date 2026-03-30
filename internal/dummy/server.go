@@ -4,7 +4,6 @@ import (
 	"centroid-pricing/internal/cache"
 	"centroid-pricing/internal/database"
 	"centroid-pricing/internal/models"
-	utils "centroid-pricing/internal/utility"
 	"centroid-pricing/internal/ws"
 	"context"
 	"encoding/json"
@@ -107,7 +106,7 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 
 	for _, sym := range symbols {
 		if state, exists := d.uniqueStates[sym.Symbol]; exists {
-			log.Printf("[DummyServer] Symbol %s (ID %d) sharing price state with existing instance", sym.Symbol, sym.ID)
+			// log.Printf("[DummyServer] Symbol %s (ID %d) sharing price state with existing instance", sym.Symbol, sym.ID)
 			d.symbols[sym.ID] = state
 			continue
 		}
@@ -119,11 +118,11 @@ func (d *DummyServer) initializeSymbols(ctx context.Context) {
 			if err == nil && lastBar != nil {
 				// Use the close bid price as starting point for continuity
 				basePrice = lastBar.CloseBid
-				log.Printf("[DummyServer] Symbol %s starting from DB price: %s", sym.Symbol, basePrice.String())
+				// log.Printf("[DummyServer] Symbol %s starting from DB price: %s", sym.Symbol, basePrice.String())
 			} else {
 				// Fallback to generated base price if no historical data
 				basePrice = generateBasePrice(sym.Symbol)
-				log.Printf("[DummyServer] Symbol %s using generated price: %s (no DB history)", sym.Symbol, basePrice.String())
+				// log.Printf("[DummyServer] Symbol %s using generated price: %s (no DB history)", sym.Symbol, basePrice.String())
 			}
 		} else {
 			// No DB available, use generated price
@@ -275,9 +274,9 @@ func (d *DummyServer) createTickData(id int, state *SymbolState) models.TickData
 
 // broadcastTick sends tick data to the websocket hub
 func (d *DummyServer) broadcastTick(symbol string, tickData models.TickDataEnriched) {
-	if symbol == "XAUUSD" {
-		utils.LogInfo("[DummyServer] XAUUSD tick data: %v", tickData)
-	}
+	// if symbol == "XAUUSD" {
+	// 	utils.LogInfo("[DummyServer] XAUUSD tick data: %v", tickData)
+	// }
 	data, err := json.Marshal(tickData)
 	if err != nil {
 		log.Printf("[DummyServer] JSON marshal error for %s: %v", symbol, err)
@@ -318,7 +317,7 @@ func (d *DummyServer) AddSymbol(id int, symbol string, basePrice decimal.Decimal
 	defer d.symbolMu.Unlock()
 
 	if state, exists := d.uniqueStates[symbol]; exists {
-		log.Printf("[DummyServer] Added symbol %s (ID %d) sharing price state with existing instance", symbol, id)
+		// log.Printf("[DummyServer] Added symbol %s (ID %d) sharing price state with existing instance", symbol, id)
 		d.symbols[id] = state
 		return
 	}
@@ -343,7 +342,7 @@ func (d *DummyServer) AddSymbol(id int, symbol string, basePrice decimal.Decimal
 	d.symbols[id] = newState
 	d.uniqueStates[symbol] = newState
 
-	log.Printf("[DummyServer] Added symbol %s with base price %s", symbol, basePrice.String())
+	// log.Printf("[DummyServer] Added symbol %s with base price %s", symbol, basePrice.String())
 }
 
 // RemoveSymbol removes a symbol from simulation

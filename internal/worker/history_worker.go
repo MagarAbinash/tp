@@ -2,11 +2,8 @@ package worker
 
 import (
 	"context"
-	"encoding/csv"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"sort"
 	"sync"
 	"time"
@@ -21,20 +18,13 @@ import (
 // TickDataJob is enqueued by ReadPump when new tick data arrives
 type TickDataJob models.TickDataEnriched
 
-// TickDataWorkerPool manages CSV writing and 1-minute aggregation
+// TickDataWorkerPool manages 1-minute aggregation
 type TickDataWorkerPool struct {
 	jobs    chan TickDataJob
 	wg      sync.WaitGroup
 	quit    chan struct{}
 	once    sync.Once
 	running bool
-
-	// CSV management (rotates daily)
-	csvMutex   sync.Mutex
-	csvWriter  *csv.Writer
-	csvFile    *os.File
-	dataDir    string // directory for CSV files
-	currentDay time.Time
 
 	// 1-minute aggregation
 	aggMutex    sync.RWMutex
@@ -54,32 +44,15 @@ type TickDataWorkerPool struct {
 var tickDataWorker *TickDataWorkerPool
 
 // NewTickDataWorkerPool creates and starts a pool of workers for tick data processing
-func NewTickDataWorkerPool(workerCount int, bufferSize int, dataDir string, db db.Service, cache cache.Service) *TickDataWorkerPool {
-	// Get absolute path for clarity
-	absDataDir, err := filepath.Abs(dataDir)
-	if err != nil {
-		log.Fatalf("Failed to resolve data directory path: %v", err)
-	}
-	log.Printf("Tick data will be saved to: %s", absDataDir)
-
-	if err := os.MkdirAll(absDataDir, 0755); err != nil {
-		log.Fatalf("Failed to create data directory %s: %v", absDataDir, err)
-	}
-
+func NewTickDataWorkerPool(workerCount int, bufferSize int, db db.Service, cache cache.Service) *TickDataWorkerPool {
 	tickDataWorker = &TickDataWorkerPool{
 		jobs:          make(chan TickDataJob, bufferSize),
 		quit:          make(chan struct{}),
 		running:       true,
-		dataDir:       absDataDir,
 		minuteBars:    make(map[string]*models.MinuteBar),
 		flushInterval: time.Minute,
 		db:            db,
 		cache:         cache,
-	}
-
-	// Open initial daily file
-	if err := tickDataWorker.rotateCSVFile(time.Now().UTC()); err != nil {
-		log.Fatalf("Failed to initialize CSV file: %v", err)
 	}
 
 	for i := 0; i < workerCount; i++ {
@@ -109,7 +82,6 @@ func (t *TickDataWorkerPool) Stop() {
 		close(t.jobs)
 		t.wg.Wait()
 
-		t.closeCSVFile()
 		t.running = false
 	})
 }
@@ -145,86 +117,14 @@ func (t *TickDataWorkerPool) worker() {
 	}
 }
 
-// processJob handles CSV writing and minute bar aggregation
+// processJob handles minute bar aggregation
 func (t *TickDataWorkerPool) processJob(job TickDataJob) error {
-	if err := t.writeToCSV(job); err != nil {
-		log.Printf("Error writing to CSV for symbol %d: %v", job.ID, err)
-	}
 	if err := t.updateMinuteBar(job); err != nil {
 		log.Printf("Error updating minute bar for symbol %d: %v", job.ID, err)
 	}
 	return nil
 }
 
-// rotateCSVFile closes old file and opens a new one for the given day
-func (t *TickDataWorkerPool) rotateCSVFile(ts time.Time) error {
-	day := ts.UTC().Truncate(24 * time.Hour)
-	if !day.After(t.currentDay) && t.csvFile != nil {
-		// Already using today's file
-		return nil
-	}
-
-	// Close old file
-	t.closeCSVFile()
-
-	// Create new file
-	fileName := fmt.Sprintf("tickdata_%s.csv", day.Format("2006-01-02"))
-	filePath := filepath.Join(t.dataDir, fileName)
-
-	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		return fmt.Errorf("failed to open CSV file %s: %w", filePath, err)
-	}
-
-	writer := csv.NewWriter(file)
-
-	// Write headers if file is new
-	stat, err := file.Stat()
-	if err != nil {
-		return fmt.Errorf("failed to stat CSV file: %w", err)
-	}
-	if stat.Size() == 0 {
-		headers := []string{"ID", "SymbolID", "Bid", "Ask", "High", "Low", "Spread", "Timestamp"}
-		if err := writer.Write(headers); err != nil {
-			return fmt.Errorf("failed to write CSV headers: %w", err)
-		}
-		writer.Flush()
-	}
-
-	t.csvFile = file
-	t.csvWriter = writer
-	t.currentDay = day
-
-	log.Printf("Rotated CSV file: %s", filePath)
-	return nil
-}
-
-// writeToCSV writes tick data to the correct daily CSV file
-func (t *TickDataWorkerPool) writeToCSV(job TickDataJob) error {
-	t.csvMutex.Lock()
-	defer t.csvMutex.Unlock()
-
-	// Rotate file if day changed
-	if err := t.rotateCSVFile(job.Timestamp); err != nil {
-		return err
-	}
-
-	record := []string{
-		fmt.Sprintf("%d", job.ID),
-		fmt.Sprintf("%s", job.Bar.Open.StringFixed(8)),
-		fmt.Sprintf("%s", job.Bar.High.StringFixed(8)),
-		fmt.Sprintf("%s", job.Bar.Low.StringFixed(8)),
-		fmt.Sprintf("%s", job.Bar.Close.StringFixed(8)),
-		fmt.Sprintf("%d", job.Bar.Volume),
-		job.Timestamp.Format(time.RFC3339),
-	}
-
-	if err := t.csvWriter.Write(record); err != nil {
-		return err
-	}
-	t.csvWriter.Flush()
-	return nil
-}
 
 // updateMinuteBar updates the 1-minute aggregation for the tick
 func (t *TickDataWorkerPool) updateMinuteBar(job TickDataJob) error {
@@ -325,17 +225,6 @@ func (t *TickDataWorkerPool) flushMinuteBars() {
 	}
 }
 
-// closeCSVFile closes the current CSV file
-func (t *TickDataWorkerPool) closeCSVFile() {
-	if t.csvWriter != nil {
-		t.csvWriter.Flush()
-	}
-	if t.csvFile != nil {
-		t.csvFile.Close()
-	}
-	t.csvWriter = nil
-	t.csvFile = nil
-}
 
 // GetTickDataWorker returns the global tick data worker instance
 func GetTickDataWorker() *TickDataWorkerPool {

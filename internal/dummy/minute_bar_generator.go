@@ -66,10 +66,10 @@ func (m *MinuteBarGenerator) rollBars() {
 	defer m.barMu.Unlock()
 
 	timestamp := time.Now().Truncate(time.Minute)
-	for symbolID, bar := range m.bars {
+	for _, bar := range m.bars {
 		// Save the completed bar (in real implementation, this would go to DB)
-		log.Printf("[MinuteBarGenerator] Completed bar for symbol %d: O=%s H=%s L=%s C=%s",
-			symbolID, bar.OpenBid.String(), bar.HighBid.String(), bar.LowBid.String(), bar.CloseBid.String())
+		// log.Printf("[MinuteBarGenerator] Completed bar for symbol %d: O=%s H=%s L=%s C=%s",
+		// 	symbolID, bar.OpenBid.String(), bar.HighBid.String(), bar.LowBid.String(), bar.CloseBid.String())
 
 		// Reset for new minute - use previous close as new open
 		bar.Timestamp = timestamp

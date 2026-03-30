@@ -32,10 +32,11 @@ const (
 )
 
 var (
-	fixApp         *fix.PricingApplication
-	dummyServer    *dummy.DummyServer
-	hub            *ws.Hub
-	cacheScheduler *scheduler.CacheRefreshScheduler
+	fixApp           *fix.PricingApplication
+	dummyServer      *dummy.DummyServer
+	hub              *ws.Hub
+	cacheScheduler   *scheduler.CacheRefreshScheduler
+	cleanupScheduler *scheduler.MinuteBarCleanupScheduler
 )
 
 func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
@@ -53,9 +54,12 @@ func gracefulShutdown(fiberServer *server.FiberServer, done chan bool) {
 		hub.Shutdown()
 	}
 
-	// Stop cache refresh scheduler
+	// Stop schedulers
 	if cacheScheduler != nil {
 		cacheScheduler.Stop()
+	}
+	if cleanupScheduler != nil {
+		cleanupScheduler.Stop()
 	}
 
 	// Stop FIX session or dummy server
@@ -144,6 +148,12 @@ func main() {
 		if err := cacheScheduler.Start(); err != nil {
 			log.Printf("[Cache Scheduler] Warning: Failed to start scheduler: %v", err)
 		}
+
+		// Start minute bar cleanup scheduler (runs daily at 4:00 AM)
+		cleanupScheduler = scheduler.NewMinuteBarCleanupScheduler(fiberServer.DB)
+		if err := cleanupScheduler.Start(); err != nil {
+			log.Printf("[Cleanup Scheduler] Warning: Failed to start scheduler: %v", err)
+		}
 	}
 
 	// Start Hub
@@ -163,15 +173,9 @@ func main() {
 
 		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {
-		// Set up FIX with tick worker (writes to DB) if enabled
-		saveHistory := os.Getenv("SAVE_HISTORY") == "true"
-		var tickPool *worker.TickDataWorkerPool
-		if saveHistory {
-			tickPool = worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
-			defer tickPool.Stop()
-		} else {
-			log.Println("History recording is disabled (SAVE_HISTORY != true)")
-		}
+		// Set up FIX with tick worker (writes to DB)
+		tickPool := worker.NewTickDataWorkerPool(20, 2000000, fiberServer.DB, fiberServer.Cache)
+		defer tickPool.Stop()
 
 		// Set WSHub in fixApp
 		fixApp.WSHub = hub

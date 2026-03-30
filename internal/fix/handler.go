@@ -124,7 +124,7 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
-	// Submit tick data to worker pool for CSV writing and minute bar aggregation (if enabled)
+	// Submit tick data to worker pool for minute bar aggregation (if enabled)
 	if a.TickWorker != nil {
 		a.TickWorker.Submit(worker.TickDataJob(tickData))
 	}

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -433,4 +434,19 @@ func (s *service) getAggregatedBar(ctx context.Context, symbolID int, minuteCoun
 	}
 
 	return &aggregated, nil
+}
+
+// DeleteOldMinuteBars removes data older than the specified timestamp
+func (s *service) DeleteOldMinuteBars(ctx context.Context, olderThan time.Time) error {
+	const q = `DELETE FROM minute_bars WHERE timestamp < ?`
+
+	res, err := s.db.ExecContext(ctx, q, olderThan)
+	if err != nil {
+		return fmt.Errorf("failed to delete old minute bars: %w", err)
+	}
+
+	rows, _ := res.RowsAffected()
+	log.Printf("[Database] Deleted %d minute bars older than %v", rows, olderThan)
+
+	return nil
 }
