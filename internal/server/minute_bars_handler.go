@@ -4,6 +4,7 @@ import (
 	"centroid-pricing/internal/models"
 	utils "centroid-pricing/internal/utility"
 	"fmt"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -37,7 +38,8 @@ func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
 		return utils.DBError(c, fmt.Errorf("symbol not found"))
 	}
 
-	bars, err := s.SymbolHistoryService.GetSymbolMinuteBars(c.Context(), symbol.Symbol, req)
+	sym := strings.Split(symbol.Symbol, ".")[0]
+	bars, err := s.SymbolHistoryService.GetSymbolMinuteBars(c.Context(), sym, req)
 	if err != nil {
 		return utils.DBError(c, err)
 	}

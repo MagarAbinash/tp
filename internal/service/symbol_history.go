@@ -10,11 +10,12 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
 type SymbolHistoryService interface {
-	GetSymbolMinuteBars(ctx context.Context, symbol string, payload models.RequestBar) ([]models.MinuteBarResponse, error)
+	GetSymbolMinuteBars(ctx context.Context, symbol string, payload models.RequestBar) (*models.MinuteBarResponse, error)
 }
 
 type symbolHistoryService struct {
@@ -35,6 +36,11 @@ func NewSymbolHistoryService() SymbolHistoryService {
 		log.Fatal("SYMBOL_HISTORY_URL must be set")
 	}
 
+	// Ensure protocol scheme is present
+	if !strings.HasPrefix(baseURL, "http://") && !strings.HasPrefix(baseURL, "https://") {
+		baseURL = "https://" + baseURL
+	}
+
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
@@ -49,7 +55,7 @@ func NewSymbolHistoryService() SymbolHistoryService {
 	return res
 }
 
-func (a *symbolHistoryService) GetSymbolMinuteBars(ctx context.Context, symbol string, payload models.RequestBar) ([]models.MinuteBarResponse, error) {
+func (a *symbolHistoryService) GetSymbolMinuteBars(ctx context.Context, symbol string, payload models.RequestBar) (*models.MinuteBarResponse, error) {
 	url := fmt.Sprintf("%s/api/symbols/%s/history", a.BaseURL, symbol)
 
 	reqBody, err := json.Marshal(payload)
@@ -84,11 +90,10 @@ func (a *symbolHistoryService) GetSymbolMinuteBars(ctx context.Context, symbol s
 		return nil, fmt.Errorf("failed to get client stats: %s - %s", resp.Status, string(body))
 	}
 
-	var res []models.MinuteBarResponse
-
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	var res models.MinuteBarResponse
+	if err := json.Unmarshal(body, &res); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w - body: %s", err, string(body))
 	}
 
-	return res, nil
+	return &res, nil
 }
