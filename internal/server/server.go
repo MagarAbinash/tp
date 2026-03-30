@@ -8,14 +8,16 @@ import (
 
 	"centroid-pricing/internal/cache"
 	db "centroid-pricing/internal/database"
+	"centroid-pricing/internal/service"
 	utils "centroid-pricing/internal/utility"
 )
 
 type FiberServer struct {
 	*fiber.App
 
-	DB    db.Service
-	Cache cache.Service
+	DB                   db.Service
+	Cache                cache.Service
+	SymbolHistoryService service.SymbolHistoryService
 }
 
 func New() *FiberServer {
@@ -25,8 +27,9 @@ func New() *FiberServer {
 			AppName:      "centroid-pricing",
 		}),
 
-		DB:    db.New(),
-		Cache: cache.New(),
+		DB:                   db.New(),
+		Cache:                cache.New(),
+		SymbolHistoryService: service.NewSymbolHistoryService(),
 	}
 
 	writer := utils.GetLogWriter()

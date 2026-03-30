@@ -163,9 +163,15 @@ func main() {
 
 		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {
-		// Set up FIX with tick worker (writes to DB)
-		tickPool := worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
-		defer tickPool.Stop()
+		// Set up FIX with tick worker (writes to DB) if enabled
+		saveHistory := os.Getenv("SAVE_HISTORY") == "true"
+		var tickPool *worker.TickDataWorkerPool
+		if saveHistory {
+			tickPool = worker.NewTickDataWorkerPool(20, 2000000, "./data", fiberServer.DB, fiberServer.Cache)
+			defer tickPool.Stop()
+		} else {
+			log.Println("History recording is disabled (SAVE_HISTORY != true)")
+		}
 
 		// Set WSHub in fixApp
 		fixApp.WSHub = hub
