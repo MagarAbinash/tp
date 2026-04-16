@@ -1,30 +1,18 @@
-# Ignore git metadata
-.git
-.gitignore
+# Essential: Ignore the massive data and logs that slow down build transfer
+data/
+tmp/
+.git/
 
-# Ignore local environment files
+# Ignore local environment files (should be provided via Docker/Compose)
 .env
 .env.*
 !.env.example
 
-# Ignore IDE settings
-.idea
-.vscode
-
-# Ignore large data and log directories
-data/
-tmp/
-logs/
-
-# Ignore compiled binaries and build artifacts
+# Ignore local binaries
 main
 myapp
 bin/
-dist/
 
-# Ignore documentation
-docs/
-*.md
-
-# Ignore Go cache/vendor if not needed
-vendor/
+# Ignore IDE settings
+.idea/
+.vscode/
