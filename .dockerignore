@@ -1,0 +1,30 @@
+# Ignore git metadata
+.git
+.gitignore
+
+# Ignore local environment files
+.env
+.env.*
+!.env.example
+
+# Ignore IDE settings
+.idea
+.vscode
+
+# Ignore large data and log directories
+data/
+tmp/
+logs/
+
+# Ignore compiled binaries and build artifacts
+main
+myapp
+bin/
+dist/
+
+# Ignore documentation
+docs/
+*.md
+
+# Ignore Go cache/vendor if not needed
+vendor/
