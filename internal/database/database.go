@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -65,28 +66,29 @@ var (
 	port       = os.Getenv("PRICING_DB_PORT")
 	host       = os.Getenv("PRICING_DB_HOST")
 	dbInstance *service
+	once       sync.Once
 )
 
 func New() Service {
-	// Reuse Connection
-	if dbInstance != nil {
-		return dbInstance
-	}
+	once.Do(func() {
+		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&multiStatements=true",
+			username, password, host, port, dbname)
 
-	// Opening a driver typically will not attempt to connect to the database.
-	db, err := sql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&multiStatements=true", username, password, host, port, dbname))
-	if err != nil {
-		// This will not be a connection error, but a DSN parse error or
-		// another initialization error.
-		log.Fatal(err)
-	}
-	db.SetConnMaxLifetime(0)
-	db.SetMaxIdleConns(50)
-	db.SetMaxOpenConns(50)
+		db, err := sql.Open("mysql", dsn)
+		if err != nil {
+			log.Fatal(err)
+		}
 
-	dbInstance = &service{
-		db: db,
-	}
+		// Optimized for a "Pricing" service in a multi-service environment
+		db.SetMaxOpenConns(5)                  // Budget: 5 connections
+		db.SetMaxIdleConns(5)                  // Keep them warm
+		db.SetConnMaxLifetime(3 * time.Minute) // Aggressive 3-min refresh
+		db.SetConnMaxIdleTime(2 * time.Minute) // Close truly idle connections
+
+		dbInstance = &service{
+			db: db,
+		}
+	})
 	return dbInstance
 }
 
