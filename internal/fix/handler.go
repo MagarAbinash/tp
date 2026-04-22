@@ -3,9 +3,7 @@ package fix
 import (
 	"centroid-pricing/internal/models"
 	"centroid-pricing/internal/worker"
-	"centroid-pricing/internal/ws"
 	"context"
-	"encoding/json"
 	"log"
 	"strings"
 	"sync"
@@ -124,40 +122,8 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
-	data, err := json.Marshal(tickData)
-	if err != nil {
-		log.Printf("[MarketData] JSON marshal error: %v", err)
-		return
-	}
-
-	// utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
 	if a.WSHub != nil {
-		go func(sym string, d []byte) {
-			select {
-			case a.WSHub.Broadcast <- ws.Message{
-				RoomID: sym,
-				Data:   d,
-			}:
-				// sent OK
-			case <-a.WSHub.Done:
-				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
-				return
-			default:
-				// Channel full → drop oldest item
-				select {
-				case <-a.WSHub.Broadcast:
-					// dropped oldest message
-				default:
-					// If somehow empty, continue silently
-				}
-
-				// Now insert newest message (always accepted)
-				a.WSHub.Broadcast <- ws.Message{
-					RoomID: sym,
-					Data:   d,
-				}
-			}
-		}(symbol, data)
+		a.WSHub.BroadcastTick(&tickData)
 	}
 
 	// Publish tick data to Redis Pub/Sub channel
@@ -265,39 +231,8 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			continue
 		}
 
-		data, err := json.Marshal(tickData)
-		if err != nil {
-			log.Printf("[MarketData] JSON marshal error: %v", err)
-			continue
-		}
-
 		if a.WSHub != nil {
-			go func(sym string, d []byte) {
-				select {
-				case a.WSHub.Broadcast <- ws.Message{
-					RoomID: sym,
-					Data:   d,
-				}:
-					// sent OK
-				case <-a.WSHub.Done:
-					log.Println("[MarketData] Hub is shutting down, stopping broadcast")
-					return
-				default:
-					// Channel full → drop oldest item
-					select {
-					case <-a.WSHub.Broadcast:
-						// dropped oldest message
-					default:
-						// If somehow empty, continue silently
-					}
-
-					// Now insert newest message (always accepted)
-					a.WSHub.Broadcast <- ws.Message{
-						RoomID: sym,
-						Data:   d,
-					}
-				}
-			}(symbol, data)
+			a.WSHub.BroadcastTick(tickData)
 		}
 
 		if a.Publisher != nil {

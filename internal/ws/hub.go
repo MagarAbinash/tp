@@ -208,3 +208,75 @@ func (h *Hub) closeAllClients() {
 	h.Clients = make(map[string]*Client)
 	log.Println("All clients closed")
 }
+
+// BroadcastTick sends a tick to all subscribed clients concurrently, bypassing the central broadcast channel.
+func (h *Hub) BroadcastTick(baseTick *models.TickDataEnriched) {
+	if baseTick == nil {
+		return
+	}
+
+	h.clientMu.RLock()
+	var clients []*Client
+	for _, client := range h.Clients {
+		if client.IsSubscribed(baseTick.Symbol) {
+			clients = append(clients, client)
+		}
+	}
+	h.clientMu.RUnlock()
+
+	if len(clients) == 0 {
+		return
+	}
+
+	// Process clients concurrently to avoid blocking the caller (FIX handler)
+	go func() {
+		ctx := context.Background()
+		symbol := h.CacheService.GetSymbolByID(ctx, baseTick.ID)
+
+		for _, client := range clients {
+			account := h.CacheService.GetAccount(ctx, client.AccountID)
+			if account == nil {
+				continue
+			}
+
+			symbolGroup := h.CacheService.GetSymbolGroupParam(ctx, account.GroupID, baseTick.ID)
+			if symbolGroup == nil {
+				continue
+			}
+
+			params := h.ParamsResolver.GetResolvedParams(ctx, client.AccountID, baseTick.ID)
+			bar, err := GetLastMinuteBar(context.Background(), baseTick.ID, client.TimeFrame)
+
+			// Make a copy to avoid mutating the original tick across clients
+			tickCopy := *baseTick
+
+			if err == nil && bar != nil {
+				tickCopy.Bar.Open = bar.OpenBid
+				tickCopy.Bar.High = bar.HighBid
+				tickCopy.Bar.Low = bar.LowBid
+				tickCopy.Bar.Close = bar.CloseBid
+			}
+
+			// Apply per-client price adjustments
+			adjustedTick := AdjustPrice(tickCopy, params, symbol)
+			adjustedData, err := json.Marshal(adjustedTick)
+			if err != nil {
+				log.Printf("Failed to marshal adjusted tick: %v", err)
+				continue
+			}
+
+			select {
+			case client.Send <- adjustedData:
+			default:
+				// Client send buffer full or closed
+				h.clientMu.Lock()
+				if _, ok := h.Clients[client.ID]; ok {
+					close(client.Send)
+					delete(h.Clients, client.ID)
+					log.Printf("Client %s removed due to full buffer", client.ID)
+				}
+				h.clientMu.Unlock()
+			}
+		}
+	}()
+}
