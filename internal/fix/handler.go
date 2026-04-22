@@ -160,16 +160,16 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		}(symbol, data)
 	}
 
-	// Submit tick data to worker pool for minute bar aggregation (if enabled)
-	if a.TickWorker != nil {
-		a.TickWorker.Submit(worker.TickDataJob(tickData))
-	}
-
 	// Publish tick data to Redis Pub/Sub channel
 	if a.Publisher != nil {
 		if err := a.Publisher.PublishTickData(context.Background(), symbol, tickData); err != nil {
 			log.Printf("[MarketData] Failed to publish tick data: %v", err)
 		}
+	}
+
+	// Submit tick data to worker pool for minute bar aggregation (if enabled)
+	if a.TickWorker != nil {
+		a.TickWorker.Submit(worker.TickDataJob(tickData))
 	}
 }
 
@@ -300,13 +300,13 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			}(symbol, data)
 		}
 
+		if a.Publisher != nil {
+			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
+		}
+
 		// Submit tick data to worker pool (if enabled)
 		if a.TickWorker != nil {
 			a.TickWorker.Submit(worker.TickDataJob(*tickData))
-		}
-
-		if a.Publisher != nil {
-			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 	}
 }
