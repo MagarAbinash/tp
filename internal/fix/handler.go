@@ -124,6 +124,42 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 		return
 	}
 
+	data, err := json.Marshal(tickData)
+	if err != nil {
+		log.Printf("[MarketData] JSON marshal error: %v", err)
+		return
+	}
+
+	// utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
+	if a.WSHub != nil {
+		go func(sym string, d []byte) {
+			select {
+			case a.WSHub.Broadcast <- ws.Message{
+				RoomID: sym,
+				Data:   d,
+			}:
+				// sent OK
+			case <-a.WSHub.Done:
+				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+				return
+			default:
+				// Channel full → drop oldest item
+				select {
+				case <-a.WSHub.Broadcast:
+					// dropped oldest message
+				default:
+					// If somehow empty, continue silently
+				}
+
+				// Now insert newest message (always accepted)
+				a.WSHub.Broadcast <- ws.Message{
+					RoomID: sym,
+					Data:   d,
+				}
+			}
+		}(symbol, data)
+	}
+
 	// Submit tick data to worker pool for minute bar aggregation (if enabled)
 	if a.TickWorker != nil {
 		a.TickWorker.Submit(worker.TickDataJob(tickData))
@@ -133,40 +169,6 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 	if a.Publisher != nil {
 		if err := a.Publisher.PublishTickData(context.Background(), symbol, tickData); err != nil {
 			log.Printf("[MarketData] Failed to publish tick data: %v", err)
-		}
-	}
-
-	data, err := json.Marshal(tickData)
-	if err != nil {
-		log.Printf("[MarketData] JSON marshal error: %v", err)
-		return
-	}
-
-	// utils.LogInfo("[Market Data] Broadcasting tick data for symbol=%s, tickData=%v", symbol, tickData)
-	if a.WSHub != nil {
-		select {
-		case a.WSHub.Broadcast <- ws.Message{
-			RoomID: symbol,
-			Data:   data,
-		}:
-			// sent OK
-		case <-a.WSHub.Done:
-			log.Println("[MarketData] Hub is shutting down, stopping broadcast")
-			return
-		default:
-			// Channel full → drop oldest item
-			select {
-			case <-a.WSHub.Broadcast:
-				// dropped oldest message
-			default:
-				// If somehow empty, continue silently
-			}
-
-			// Now insert newest message (always accepted)
-			a.WSHub.Broadcast <- ws.Message{
-				RoomID: symbol,
-				Data:   data,
-			}
 		}
 	}
 }
@@ -263,15 +265,6 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 			continue
 		}
 
-		// Submit tick data to worker pool (if enabled)
-		if a.TickWorker != nil {
-			a.TickWorker.Submit(worker.TickDataJob(*tickData))
-		}
-
-		if a.Publisher != nil {
-			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
-		}
-
 		data, err := json.Marshal(tickData)
 		if err != nil {
 			log.Printf("[MarketData] JSON marshal error: %v", err)
@@ -279,30 +272,41 @@ func (a *PricingApplication) onMarketDataIncrementalRefresh(msg *quickfix.Messag
 		}
 
 		if a.WSHub != nil {
-			select {
-			case a.WSHub.Broadcast <- ws.Message{
-				RoomID: symbol,
-				Data:   data,
-			}:
-				// sent OK
-			case <-a.WSHub.Done:
-				log.Println("[MarketData] Hub is shutting down, stopping broadcast")
-				return
-			default:
-				// Channel full → drop oldest item
+			go func(sym string, d []byte) {
 				select {
-				case <-a.WSHub.Broadcast:
-					// dropped oldest message
+				case a.WSHub.Broadcast <- ws.Message{
+					RoomID: sym,
+					Data:   d,
+				}:
+					// sent OK
+				case <-a.WSHub.Done:
+					log.Println("[MarketData] Hub is shutting down, stopping broadcast")
+					return
 				default:
-					// If somehow empty, continue silently
-				}
+					// Channel full → drop oldest item
+					select {
+					case <-a.WSHub.Broadcast:
+						// dropped oldest message
+					default:
+						// If somehow empty, continue silently
+					}
 
-				// Now insert newest message (always accepted)
-				a.WSHub.Broadcast <- ws.Message{
-					RoomID: symbol,
-					Data:   data,
+					// Now insert newest message (always accepted)
+					a.WSHub.Broadcast <- ws.Message{
+						RoomID: sym,
+						Data:   d,
+					}
 				}
-			}
+			}(symbol, data)
+		}
+
+		// Submit tick data to worker pool (if enabled)
+		if a.TickWorker != nil {
+			a.TickWorker.Submit(worker.TickDataJob(*tickData))
+		}
+
+		if a.Publisher != nil {
+			a.Publisher.PublishTickData(context.Background(), symbol, *tickData)
 		}
 	}
 }
