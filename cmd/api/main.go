@@ -141,7 +141,8 @@ func main() {
 		// Note: ws.GetLastMinuteBar will be set after dummy server is created
 	} else {
 		// Normal mode: Set up database-dependent operations
-		ws.GetLastMinuteBar = fiberServer.DB.GetLastMinuteBar
+		mbCache := cache.NewMinuteBarCache(fiberServer.Cache, fiberServer.DB.GetLastMinuteBar, 24*time.Hour)
+		ws.GetLastMinuteBar = mbCache.GetLastMinuteBar
 
 		// Start cache refresh scheduler (runs daily at 4:00 AM)
 		cacheScheduler = scheduler.NewCacheRefreshScheduler(fiberServer.Cache, fiberServer.DB)
@@ -169,7 +170,8 @@ func main() {
 		dummyServer.Start(context.Background())
 
 		// Set up bar generator for chart data (must be AFTER server creation)
-		ws.GetLastMinuteBar = dummyServer.BarGenerator.GetLastMinuteBar
+		mbCache := cache.NewMinuteBarCache(fiberServer.Cache, dummyServer.BarGenerator.GetLastMinuteBar, 24*time.Hour)
+		ws.GetLastMinuteBar = mbCache.GetLastMinuteBar
 
 		log.Println("Dummy server started successfully - prices cached to Redis only")
 	} else {

@@ -212,16 +212,37 @@ func (t *TickDataWorkerPool) flushMinuteBars() {
 	}
 	t.aggMutex.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
 	for key, bar := range barsToFlush {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		if _, err := t.db.CreateMinuteBars(ctx, *bar); err != nil {
 			log.Printf("Failed to save minute bar %s: %v", key, err)
 			t.aggMutex.Lock()
 			t.minuteBars[key] = bar
 			t.aggMutex.Unlock()
+		} else {
+			// Successfully saved to DB. Pre-warm the 1m cache and invalidate larger timeframes.
+			if t.cache != nil {
+				go func(b *models.MinuteBar) {
+					bgCtx := context.Background()
+					symID := b.SymbolID
+					
+					// Pre-warm the 1m cache with 24h TTL
+					key1m := fmt.Sprintf("minute_bar:%d:1m", symID)
+					_ = t.cache.Set(bgCtx, key1m, b, 24*time.Hour)
+
+					// Delete larger timeframes so they re-aggregate from DB on next tick
+					_ = t.cache.Delete(bgCtx,
+						fmt.Sprintf("minute_bar:%d:5m", symID),
+						fmt.Sprintf("minute_bar:%d:15m", symID),
+						fmt.Sprintf("minute_bar:%d:30m", symID),
+						fmt.Sprintf("minute_bar:%d:1h", symID),
+						fmt.Sprintf("minute_bar:%d:4h", symID),
+						fmt.Sprintf("minute_bar:%d:1d", symID),
+					)
+				}(bar)
+			}
 		}
+		cancel()
 	}
 }
 
