@@ -10,6 +10,8 @@ services:
       - "8002:${PORT}"
     env_file:
       - .env
+    environment:
+      - REDIS_HOST=redis-dev
     volumes:
       - ./internal:/app/internal
       - ./tmp:/app/tmp
