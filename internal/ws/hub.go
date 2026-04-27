@@ -31,9 +31,34 @@ type Client struct {
 	AccountID       int // Trading account ID
 	Conn            *websocket.Conn
 	Send            chan []byte
+	sendMu          sync.Mutex
+	isClosed        bool
 	subscriptionsMu sync.RWMutex
 	Subscriptions   map[string]bool // rooms subscribed to
 	TimeFrame       string
+}
+
+func (c *Client) TrySend(msg []byte) bool {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if c.isClosed {
+		return false
+	}
+	select {
+	case c.Send <- msg:
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *Client) closeSend() {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if !c.isClosed {
+		c.isClosed = true
+		close(c.Send)
+	}
 }
 
 func (c *Client) Subscribe(roomID string) {
@@ -116,7 +141,7 @@ func (h *Hub) Run() {
 		case client := <-h.Unregister:
 			h.clientMu.Lock()
 			if _, ok := h.Clients[client.ID]; ok {
-				close(client.Send)
+				client.closeSend()
 				delete(h.Clients, client.ID)
 				log.Printf("Client %s unregistered", client.ID)
 			}
@@ -170,13 +195,11 @@ func (h *Hub) Run() {
 						continue
 					}
 
-					select {
-					case client.Send <- adjustedData:
-					default:
+					if !client.TrySend(adjustedData) {
 						// Client send buffer full or closed
 						h.clientMu.Lock()
 						if _, ok := h.Clients[client.ID]; ok {
-							close(client.Send)
+							client.closeSend()
 							delete(h.Clients, client.ID)
 							log.Printf("Client %s removed due to full buffer", client.ID)
 						}
@@ -200,7 +223,7 @@ func (h *Hub) closeAllClients() {
 	defer h.clientMu.Unlock()
 
 	for _, client := range h.Clients {
-		close(client.Send)
+		client.closeSend()
 		if err := client.Conn.Close(); err != nil {
 			log.Printf("Error closing client %s connection: %v", client.ID, err)
 		}
@@ -265,13 +288,11 @@ func (h *Hub) BroadcastTick(baseTick *models.TickDataEnriched) {
 				continue
 			}
 
-			select {
-			case client.Send <- adjustedData:
-			default:
+			if !client.TrySend(adjustedData) {
 				// Client send buffer full or closed
 				h.clientMu.Lock()
 				if _, ok := h.Clients[client.ID]; ok {
-					close(client.Send)
+					client.closeSend()
 					delete(h.Clients, client.ID)
 					log.Printf("Client %s removed due to full buffer", client.ID)
 				}
