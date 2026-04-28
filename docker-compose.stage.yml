@@ -9,8 +9,12 @@ services:
       - "${PORT}:${PORT}"
     env_file:
       - .env
+    environment:
+      - REDIS_HOST=redis-stage
     volumes:
       - ./data:/app/data
+    depends_on:
+      - redis
     networks:
       - daafe
 
