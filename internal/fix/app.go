@@ -171,7 +171,12 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 
 	switch msgType {
 	case "W":
-		go a.HandleMarketData(msg)
+		switch os.Getenv("FIX_SERVER") {
+		case "onezero":
+			go a.HandleMarketDataOneZero(msg)
+		case "centroid":
+			go a.HandleMarketDataCentroid(msg)
+		}
 	case "X":
 		a.onMarketDataIncrementalRefresh(msg)
 	case "Y":

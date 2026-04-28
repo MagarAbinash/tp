@@ -13,6 +13,7 @@ import (
 	"github.com/quickfixgo/field"
 	"github.com/quickfixgo/fix44/marketdataincrementalrefresh"
 	"github.com/quickfixgo/fix44/marketdatarequest"
+	"github.com/quickfixgo/fix44/marketdatasnapshotfullrefresh"
 	"github.com/quickfixgo/quickfix"
 	"github.com/quickfixgo/tag"
 	"github.com/shopspring/decimal"
@@ -39,8 +40,95 @@ func ClearSubscribedSymbols() {
 	log.Println("[Subscribe] Cleared all subscription tracking")
 }
 
-// HandleMarketData parses and broadcasts market data updates using TickDataEnriched model
-func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
+// HandleMarketDataOneZero parses and broadcasts market data updates using TickDataEnriched model
+func (a *PricingApplication) HandleMarketDataOneZero(msg *quickfix.Message) {
+	snap := marketdatasnapshotfullrefresh.FromMessage(msg)
+
+	symbol, err := snap.GetSymbol()
+	if err != nil {
+		log.Printf("[MarketData] Missing symbol tag: %v", err)
+		return
+	}
+
+	noMDEntries, err := snap.GetNoMDEntries()
+	if err != nil {
+		log.Printf("[MarketData] Failed to get NoMDEntries: %v\nRaw message: %s", err, msg.String())
+		return
+	}
+
+	// Initialize TickDataEnriched with zero values
+	tickData := models.TickDataEnriched{
+		Timestamp: time.Now(),
+	}
+
+	// Get symbol ID from cache if available
+	if a.Cache != nil {
+		sym := a.Cache.GetSymbolByName(context.Background(), symbol)
+		if sym == nil {
+			log.Printf("[MarketData] Skipping unknown symbol: %s", symbol)
+			return
+		}
+		tickData.ID = sym.ID
+	}
+	tickData.Symbol = symbol
+
+	// Collect bid and ask from entries
+	for i := 0; i < noMDEntries.Len(); i++ {
+		entry := noMDEntries.Get(i)
+
+		entryType, err := entry.GetMDEntryType()
+		if err != nil {
+			log.Printf("[MarketData] Missing MDEntryType: %v", err)
+			continue
+		}
+
+		px, err := entry.GetMDEntryPx()
+		if err != nil {
+			log.Printf("[MarketData] Missing MDEntryPx: %v", err)
+			continue
+		}
+
+		switch entryType {
+		case enum.MDEntryType_BID:
+			tickData.Bid = px
+		case enum.MDEntryType_OFFER:
+			tickData.Ask = px
+		}
+	}
+
+	// Calculate spread (Ask - Bid)
+	// if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
+	// 	tickData.Spread = tickData.Ask.Sub(tickData.Bid)
+	// }
+
+	// Note: High and Low would need historical tracking which is outside the scope of this handler
+	// They remain zero unless populated from elsewhere
+
+	// Only proceed if we have BOTH bid and ask — skip partial/dirty ticks
+	if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
+		log.Printf("[MarketData] Skipping publish for %s: incomplete tick (bid=%s, ask=%s)", symbol, tickData.Bid, tickData.Ask)
+		return
+	}
+
+	if a.WSHub != nil {
+		a.WSHub.BroadcastTick(&tickData)
+	}
+
+	// Publish tick data to Redis Pub/Sub channel
+	if a.Publisher != nil {
+		if err := a.Publisher.PublishTickData(context.Background(), symbol, tickData); err != nil {
+			log.Printf("[MarketData] Failed to publish tick data: %v", err)
+		}
+	}
+
+	// Submit tick data to worker pool for minute bar aggregation (if enabled)
+	if a.TickWorker != nil {
+		a.TickWorker.Submit(worker.TickDataJob(tickData))
+	}
+}
+
+// HandleMarketDataCentroid parses and broadcasts market data updates using TickDataEnriched model
+func (a *PricingApplication) HandleMarketDataCentroid(msg *quickfix.Message) {
 	var symbolField field.SymbolField
 	if err := msg.Body.Get(&symbolField); err != nil {
 		log.Printf("[MarketData] Missing symbol tag: %v", err)
@@ -107,14 +195,6 @@ func (a *PricingApplication) HandleMarketData(msg *quickfix.Message) {
 			tickData.Ask = price
 		}
 	}
-
-	// Calculate spread (Ask - Bid)
-	// if !tickData.Ask.IsZero() && !tickData.Bid.IsZero() {
-	// 	tickData.Spread = tickData.Ask.Sub(tickData.Bid)
-	// }
-
-	// Note: High and Low would need historical tracking which is outside the scope of this handler
-	// They remain zero unless populated from elsewhere
 
 	// Only proceed if we have BOTH bid and ask — skip partial/dirty ticks
 	if tickData.Bid.IsZero() || tickData.Ask.IsZero() {
