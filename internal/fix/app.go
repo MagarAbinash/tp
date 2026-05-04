@@ -175,6 +175,10 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 	// log.Printf("🔥 [FROM_APP] MESSAGE RECEIVED! Type: %s", msgType)
 
 	switch msgType {
+	case "R":
+		log.Printf("[QuoteRequest] Received from counterparty (ignored): %s", msg.String())
+	case "S":
+		log.Printf("[Quote] Received from counterparty (ignored): %s", msg.String())
 	case "W":
 		switch os.Getenv("FIX_SERVER") {
 		case "onezero":
