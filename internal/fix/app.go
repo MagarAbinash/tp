@@ -8,6 +8,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/quickfixgo/enum"
@@ -97,6 +98,10 @@ func (a *PricingApplication) SubscribeAllSymbols() {
 		a.SubscribeToMarketData("XAUUSD")
 	} else {
 		for _, symbol := range symbols {
+			if strings.Contains(symbol.Symbol, "#") {
+				log.Printf("[FIX] Skipping symbol: %s", symbol.Symbol)
+				continue
+			}
 			a.SubscribeToMarketData(symbol.Symbol)
 		}
 	}
