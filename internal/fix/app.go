@@ -98,7 +98,7 @@ func (a *PricingApplication) SubscribeAllSymbols() {
 		a.SubscribeToMarketData("XAUUSD")
 	} else {
 		for _, symbol := range symbols {
-			if strings.Contains(symbol.Symbol, "#") {
+			if strings.Contains(symbol.Symbol, "#") || strings.Contains(symbol.Symbol, "SF") || strings.Contains(symbol.Symbol, "GBPTRY") {
 				log.Printf("[FIX] Skipping symbol: %s", symbol.Symbol)
 				continue
 			}
