@@ -190,6 +190,14 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 		a.onMarketDataIncrementalRefresh(msg)
 	case "Y":
 		log.Printf("⚠️ REQUEST REJECTED (Y): %s", msg.String())
+	case "Z":
+		// oneZero sends QuoteRequest for symbols that don't support
+		// standard market data streaming (e.g. USDHUF)
+		// Accept silently to avoid 35=3 reject being sent back
+		log.Printf("[QuoteRequest] Received 35=Z for symbol: %s (no action)", msg.String())
+		symbol, _ := msg.Body.GetString(quickfix.Tag(55))
+		log.Printf("[QuoteRequest] Received 35=Z for symbol: %s (no action)", symbol)
+		return nil
 	default:
 		log.Printf("❓ UNHANDLED MSG TYPE: '%s'", msgType)
 	}
