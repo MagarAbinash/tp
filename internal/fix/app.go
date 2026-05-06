@@ -206,6 +206,7 @@ func (a *PricingApplication) FromApp(msg *quickfix.Message, sessionID quickfix.S
 			symbol, _ = group.Get(0).GetString(quickfix.Tag(55))
 		}
 
+		log.Printf("🔥 RECEIVED 35=Z: %s", msg.String())
 		log.Printf("[QuoteCancel] 35=Z quoteID=%s cancelType=%d symbol=%s (ignoring)", quoteID, cancelType, symbol)
 	default:
 		log.Printf("❓ UNHANDLED MSG TYPE: '%s'", msgType)
