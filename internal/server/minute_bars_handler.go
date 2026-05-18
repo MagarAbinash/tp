@@ -39,6 +39,7 @@ func (s *FiberServer) GetMinuteBarsHistory(c *fiber.Ctx) error {
 	}
 
 	sym := strings.Split(symbol.Symbol, ".")[0]
+	sym = strings.Split(sym, "_")[0]
 	bars, err := s.SymbolHistoryService.GetSymbolMinuteBars(c.Context(), sym, req)
 	if err != nil {
 		return utils.DBError(c, err)
